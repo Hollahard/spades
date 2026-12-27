@@ -134,7 +134,7 @@ class SpadesServerSecurityTest {
         client.webSocket("/ws/table", {
             header(HttpHeaders.Authorization, "Bearer ${hostAuth.accessToken}")
             header("X-Forwarded-Proto", "https")
-            header("X-Forwarded-Host", "hollahard-spades.onrender.com")
+            header("X-Forwarded-Host", "hollahard-spades-server.onrender.com")
         }) {
             // Host creates SPD-XXXX room with passcode 1234 & PAUSE_FOR_RECONNECT
             send(Frame.Text(wireJson.encodeToString<ClientWsMessage>(
@@ -150,7 +150,7 @@ class SpadesServerSecurityTest {
             } as ServerWsMessage.RoomUpdated
             roomCode = created.room.roomCode
             assertTrue(roomCode.startsWith("SPD-"))
-            assertEquals("https://hollahard-spades.onrender.com/join?code=$roomCode", created.room.inviteUrl)
+            assertEquals("https://hollahard-spades-server.onrender.com/join?code=$roomCode", created.room.inviteUrl)
 
             // Host holds EAST as RESERVED_OPEN -> start must block until toggled back to BOT_FILL
             send(Frame.Text(wireJson.encodeToString<ClientWsMessage>(

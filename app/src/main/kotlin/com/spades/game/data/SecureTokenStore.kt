@@ -28,8 +28,8 @@ data class OnlineSessionCredentials(
     val lastReconnectToken: String? = null
 ) {
     companion object {
-        // Emulator host loopback for local Ktor testing; swap to https://your-domain for prod TLS
-        const val DEFAULT_ONLINE_SERVER_URL = "http://10.0.2.2:8080"
+        // Production Render server URL (override in Lobby Room Server settings for local testing)
+        const val DEFAULT_ONLINE_SERVER_URL = "https://hollahard-spades-server.onrender.com"
     }
 }
 

@@ -630,7 +630,7 @@ fun LobbyScreen(
                                         serverUrlInput = it
                                         onServerUrlChanged(it)
                                     },
-                                    label = "Server URL (https://... or 10.0.2.2:8080)",
+                                    label = "Room Server URL (https://...)",
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
