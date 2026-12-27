@@ -134,42 +134,60 @@ fun TrickCenterView(
     val isSteel = tableTheme == TableTheme.STEEL_LOUNGE
     val usesOrnateRing = isRoyal || isSteel
 
-    Box(
+    Column(
         modifier = modifier,
-        contentAlignment = Alignment.TopCenter
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            if (!usesOrnateRing) {
-                // Classic Wood: Book/Lead pill cleanly above the circular table
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (trickWinner != null) Color(0xDD06231B) else Color(0x7706231B))
-                        .border(
-                            width = if (trickWinner != null) 1.2.dp else 0.8.dp,
-                            color = if (trickWinner != null) GoldAccent else Color(0x33FFFFFF),
-                            shape = RoundedCornerShape(10.dp)
+        // Unified Book/Lead/Winner pill cleanly above the circular table across all themes
+        Box(
+            modifier = Modifier
+                .zIndex(5f)
+                .clip(RoundedCornerShape(10.dp))
+                .background(
+                    when {
+                        isSteel -> Brush.verticalGradient(
+                            colors = listOf(Color(0xFF3E4758), Color(0xFF1F2530))
                         )
-                        .padding(horizontal = 12.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = statusText,
-                        color = if (trickWinner != null) GoldAccent else Color.White.copy(alpha = 0.85f),
-                        fontSize = if (diameter < 180.dp) 11.sp else 12.5.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-            } else {
-                Spacer(modifier = Modifier.height(14.dp))
-            }
+                        isRoyal -> Brush.verticalGradient(
+                            colors = listOf(Color(0xFF3E4528), Color(0xFF1F2C1E))
+                        )
+                        trickWinner != null -> Brush.verticalGradient(
+                            colors = listOf(Color(0xDD06231B), Color(0xDD06231B))
+                        )
+                        else -> Brush.verticalGradient(
+                            colors = listOf(Color(0x7706231B), Color(0x7706231B))
+                        )
+                    }
+                )
+                .border(
+                    width = if (trickWinner != null) 1.2.dp else if (usesOrnateRing) 1.dp else 0.8.dp,
+                    color = when {
+                        trickWinner != null -> GoldAccent
+                        isSteel -> SteelSilver
+                        isRoyal -> BrassGold
+                        else -> Color(0x33FFFFFF)
+                    },
+                    shape = RoundedCornerShape(10.dp)
+                )
+                .padding(horizontal = 12.dp, vertical = 4.dp)
+        ) {
+            Text(
+                text = statusText,
+                color = when {
+                    trickWinner != null -> GoldAccent
+                    usesOrnateRing -> Color(0xFFF5F1E0)
+                    else -> Color.White.copy(alpha = 0.85f)
+                },
+                fontSize = if (diameter < 180.dp) 11.sp else 12.5.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
 
-            Box(
-                modifier = Modifier
-                    .size(diameter)
+        Box(
+            modifier = Modifier
+                .size(diameter)
                     .background(
                         brush = Brush.radialGradient(
                             colors = when (tableTheme) {
@@ -318,42 +336,6 @@ fun TrickCenterView(
                 )
             }
         }
-        }
-        }
-
-        if (usesOrnateRing) {
-            // Pill overlapping the top edge of the ornate centerpiece ring
-            Box(
-                modifier = Modifier
-                    .zIndex(5f)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            colors = if (isSteel) {
-                                listOf(Color(0xFF3E4758), Color(0xFF1F2530))
-                            } else {
-                                listOf(Color(0xFF3E4528), Color(0xFF1F2C1E))
-                            }
-                        )
-                    )
-                    .border(
-                        width = 1.5.dp,
-                        color = when {
-                            trickWinner != null -> GoldAccent
-                            isSteel -> SteelSilver
-                            else -> BrassGold
-                        },
-                        shape = RoundedCornerShape(14.dp)
-                    )
-                    .padding(horizontal = 16.dp, vertical = 5.dp)
-            ) {
-                Text(
-                    text = statusText,
-                    color = if (trickWinner != null) GoldAccent else Color(0xFFF5F1E0),
-                    fontSize = if (diameter < 180.dp) 11.sp else 12.5.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            }
-        }
     }
+}
 }
