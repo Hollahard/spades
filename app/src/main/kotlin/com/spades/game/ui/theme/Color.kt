@@ -42,6 +42,28 @@ val WoodTableLight = Color(0xFFC49A6C)
 val WoodTableMid = Color(0xFF9E7044)
 val WoodTableDark = Color(0xFF6B4423)
 val GoldAccent = Color(0xFFFFD700)
+
+// Casino Royal Theme Colors (Optional Draft-Inspired Look)
+val WalnutRailDark = Color(0xFF2B170C)
+val WalnutRailMid = Color(0xFF4E2A16)
+val WalnutRailLight = Color(0xFF6E3D22)
+val RoyalFeltCenter = Color(0xFF1F6A47)
+val RoyalFeltMid = Color(0xFF134A31)
+val RoyalFeltEdge = Color(0xFF0A2E1E)
+val BrassGold = Color(0xFFD4B56A)
+val BrassGoldDark = Color(0xFF8C6D32)
+val GlassHeaderBg = Color(0xB80E2520)
+
+enum class TableTheme(val displayName: String, val description: String) {
+    CLASSIC_WOOD(
+        displayName = "Classic Wood",
+        description = "Light wood table with poker green center & navy scoreboard."
+    ),
+    CASINO_ROYAL(
+        displayName = "Casino Royal",
+        description = "Walnut rail frame, full emerald felt & ornate gold centerpiece."
+    )
+}
 val CardSuitRed = Color(0xFFD32F2F)
 val CardSuitBlack = Color(0xFF1A1A1A)
 val CardFace = Color(0xFFFAF9F6)

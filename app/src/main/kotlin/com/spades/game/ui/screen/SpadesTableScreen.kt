@@ -6,7 +6,9 @@ import android.content.Intent
 import android.content.res.Configuration
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,9 +62,18 @@ import com.spades.game.ui.components.ScoreSheetModal
 import com.spades.game.ui.components.TramButton
 import com.spades.game.ui.components.TrickCenterView
 import com.spades.game.ui.components.TurnTimerPopup
+import com.spades.game.ui.theme.BrassGold
 import com.spades.game.ui.theme.EmeraldFelt
 import com.spades.game.ui.theme.EmeraldFeltDark
+import com.spades.game.ui.theme.GlassHeaderBg
 import com.spades.game.ui.theme.GoldAccent
+import com.spades.game.ui.theme.RoyalFeltCenter
+import com.spades.game.ui.theme.RoyalFeltEdge
+import com.spades.game.ui.theme.RoyalFeltMid
+import com.spades.game.ui.theme.TableTheme
+import com.spades.game.ui.theme.WalnutRailDark
+import com.spades.game.ui.theme.WalnutRailLight
+import com.spades.game.ui.theme.WalnutRailMid
 import com.spades.game.ui.theme.WoodTableDark
 import com.spades.game.ui.theme.WoodTableLight
 import com.spades.game.ui.theme.WoodTableMid
@@ -170,14 +181,38 @@ fun SpadesTableScreen(
     val handCardWidth = if (isLandscape) 46.dp else 56.dp
     val handCardHeight = if (isLandscape) 68.dp else 86.dp
 
+    val isRoyalTheme = uiState.tableTheme == TableTheme.CASINO_ROYAL
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(
-                Brush.radialGradient(
-                    colors = listOf(WoodTableLight, WoodTableMid, WoodTableDark),
-                    radius = if (isLandscape) 900f else 1350f
-                )
+                if (isRoyalTheme) {
+                    Brush.horizontalGradient(
+                        colors = listOf(WalnutRailDark, WalnutRailLight, WalnutRailMid, WalnutRailLight, WalnutRailDark)
+                    )
+                } else {
+                    Brush.radialGradient(
+                        colors = listOf(WoodTableLight, WoodTableMid, WoodTableDark),
+                        radius = if (isLandscape) 900f else 1350f
+                    )
+                }
+            )
+            .then(
+                if (isRoyalTheme) {
+                    Modifier
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                        .clip(RoundedCornerShape(42.dp))
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(RoyalFeltCenter, RoyalFeltMid, RoyalFeltEdge),
+                                radius = if (isLandscape) 900f else 1400f
+                            )
+                        )
+                        .border(2.dp, BrassGold.copy(alpha = 0.85f), RoundedCornerShape(42.dp))
+                } else {
+                    Modifier
+                }
             )
             .statusBarsPadding()
             .navigationBarsPadding()
@@ -205,6 +240,7 @@ fun SpadesTableScreen(
                 ewBags = gs.cumulativeBags[oppTeam] ?: 0,
                 ewBidSummary = gs.teamBidSummary(oppTeam),
                 currentSpeed = uiState.gameSpeed,
+                tableTheme = uiState.tableTheme,
                 isMuted = uiState.isMuted,
                 isLandscape = isLandscape,
                 onToggleSpeed = {
@@ -349,6 +385,7 @@ fun SpadesTableScreen(
                     viewerSeat = viewerSeat,
                     jokerMode = gs.jokerMode,
                     isCutthroat = gs.isCutthroat,
+                    tableTheme = uiState.tableTheme,
                     diameter = dynamicDiameter,
                     cardWidth = trickCardWidth,
                     cardHeight = trickCardHeight,
@@ -514,6 +551,7 @@ fun SpadesTableScreen(
                 currentJokerMode = gs.jokerMode,
                 cutthroatBagLimit = gs.cutthroatBagLimit,
                 currentDifficulty = gs.aiDifficulty,
+                currentTableTheme = uiState.tableTheme,
                 targetWinningScore = gs.targetWinningScore,
                 matchPlayMode = gs.matchPlayMode,
                 turnTimerEnabledInSolo = gs.turnTimerEnabledInSolo,
@@ -530,6 +568,9 @@ fun SpadesTableScreen(
                 },
                 onDifficultySelected = { diff ->
                     viewModel.setAiDifficulty(diff)
+                },
+                onTableThemeSelected = { theme ->
+                    viewModel.setTableTheme(theme)
                 },
                 onTargetWinningScoreSelected = { score ->
                     viewModel.setTargetWinningScore(score)
@@ -603,6 +644,7 @@ private fun TopScoreHeader(
     ewBags: Int,
     ewBidSummary: String,
     currentSpeed: GameSpeed,
+    tableTheme: TableTheme = TableTheme.CLASSIC_WOOD,
     isMuted: Boolean,
     isLandscape: Boolean,
     onToggleSpeed: () -> Unit,
@@ -610,11 +652,13 @@ private fun TopScoreHeader(
     onOpenSettings: () -> Unit,
     onOpenProfileStats: () -> Unit
 ) {
+    val isRoyal = tableTheme == TableTheme.CASINO_ROYAL
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 10.dp, vertical = if (isLandscape) 2.dp else 4.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xE60B1D3A)),
+        colors = CardDefaults.cardColors(containerColor = if (isRoyal) GlassHeaderBg else Color(0xE60B1D3A)),
+        border = if (isRoyal) BorderStroke(1.dp, BrassGold.copy(alpha = 0.45f)) else null,
         shape = RoundedCornerShape(10.dp)
     ) {
         Row(

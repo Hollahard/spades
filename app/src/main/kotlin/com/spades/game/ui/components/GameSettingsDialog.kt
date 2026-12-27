@@ -37,6 +37,7 @@ import com.spades.game.core.rules.ScoreCalculator
 import com.spades.game.core.state.MatchPlayMode
 import com.spades.game.ui.theme.EmeraldFeltDark
 import com.spades.game.ui.theme.GoldAccent
+import com.spades.game.ui.theme.TableTheme
 
 @Composable
 fun GameSettingsDialog(
@@ -44,6 +45,7 @@ fun GameSettingsDialog(
     currentJokerMode: JokerMode = JokerMode.NONE,
     cutthroatBagLimit: Int = ScoreCalculator.BAG_PENALTY_THRESHOLD,
     currentDifficulty: AiDifficulty,
+    currentTableTheme: TableTheme = TableTheme.CLASSIC_WOOD,
     targetWinningScore: Int = ScoreCalculator.WINNING_SCORE,
     matchPlayMode: MatchPlayMode = MatchPlayMode.SOLO_AI,
     turnTimerEnabledInSolo: Boolean = false,
@@ -53,6 +55,7 @@ fun GameSettingsDialog(
     onJokerModeSelected: (JokerMode) -> Unit = {},
     onCutthroatBagLimitSelected: (Int) -> Unit = {},
     onDifficultySelected: (AiDifficulty) -> Unit,
+    onTableThemeSelected: (TableTheme) -> Unit = {},
     onTargetWinningScoreSelected: (Int) -> Unit = {},
     onToggleSoloTimer: (Boolean) -> Unit = {},
     onTimerDurationSelected: (Int) -> Unit = {},
@@ -370,6 +373,50 @@ fun GameSettingsDialog(
                         }
                     }
                 }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                HorizontalDivider(color = Color(0x33FFFFFF))
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Table Theme Selector (Classic Wood default vs Casino Royal)
+                Text(
+                    text = "TABLE THEME",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.LightGray,
+                    modifier = Modifier.align(Alignment.Start)
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    TableTheme.entries.forEach { theme ->
+                        val isSelected = theme == currentTableTheme
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (isSelected) GoldAccent else Color(0x33FFFFFF))
+                                .clickable { onTableThemeSelected(theme) }
+                                .padding(vertical = 8.dp, horizontal = 6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = theme.displayName,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp,
+                                color = if (isSelected) Color.Black else Color.White
+                            )
+                        }
+                    }
+                }
+                Text(
+                    text = currentTableTheme.description,
+                    fontSize = 9.sp,
+                    color = Color.LightGray,
+                    modifier = Modifier.align(Alignment.Start).padding(top = 3.dp)
+                )
 
                 Spacer(modifier = Modifier.height(10.dp))
                 HorizontalDivider(color = Color(0x33FFFFFF))

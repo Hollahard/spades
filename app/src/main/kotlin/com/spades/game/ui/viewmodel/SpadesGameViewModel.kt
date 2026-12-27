@@ -53,6 +53,7 @@ import com.spades.game.network.OkHttpOnlineMatchClient
 import com.spades.game.network.OnlineMatchClient
 import com.spades.game.network.OnlineSocketEvent
 import com.spades.game.ui.audio.SoundManager
+import com.spades.game.ui.theme.TableTheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -92,6 +93,7 @@ data class SpadesUiState(
     val isTramAvailable: Boolean = false,
     val isTramAdvisoryVisible: Boolean = false,
     val gameSpeed: GameSpeed = GameSpeed.SLOW,
+    val tableTheme: TableTheme = TableTheme.CLASSIC_WOOD,
     val isMuted: Boolean = false,
     val toastMessage: String? = null,
     val trickWinner: PlayerPosition? = null,
@@ -934,6 +936,10 @@ class SpadesGameViewModel(
     fun setGameSpeed(speed: GameSpeed) {
         currentSpeed = speed
         _uiState.update { it.copy(gameSpeed = speed) }
+    }
+
+    fun setTableTheme(theme: TableTheme) {
+        _uiState.update { it.copy(tableTheme = theme) }
     }
 
     fun setGameMode(mode: GameMode) {

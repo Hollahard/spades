@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -25,22 +26,35 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.spades.game.core.model.JokerMode
 import com.spades.game.core.model.PlayerPosition
 import com.spades.game.core.model.Rank
 import com.spades.game.core.model.Trick
 import com.spades.game.core.rules.TrickResolver
+import com.spades.game.ui.theme.BrassGold
+import com.spades.game.ui.theme.BrassGoldDark
 import com.spades.game.ui.theme.EmeraldFelt
 import com.spades.game.ui.theme.EmeraldFeltDark
 import com.spades.game.ui.theme.FeltAccent
 import com.spades.game.ui.theme.GoldAccent
 import com.spades.game.ui.theme.PokerGreenCenter
+import com.spades.game.ui.theme.RoyalFeltCenter
+import com.spades.game.ui.theme.RoyalFeltEdge
+import com.spades.game.ui.theme.RoyalFeltMid
+import com.spades.game.ui.theme.TableTheme
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Composable
 fun TrickCenterView(
@@ -55,7 +69,8 @@ fun TrickCenterView(
     playerNames: Map<PlayerPosition, String> = emptyMap(),
     viewerSeat: PlayerPosition = PlayerPosition.SOUTH,
     jokerMode: JokerMode = JokerMode.NONE,
-    isCutthroat: Boolean = false
+    isCutthroat: Boolean = false,
+    tableTheme: TableTheme = TableTheme.CLASSIC_WOOD
 ) {
     val cardMargin = (diameter * 0.04f).coerceAtLeast(4.dp)
     val leftSeat = viewerSeat.next
@@ -110,52 +125,117 @@ fun TrickCenterView(
         else -> "Book #${trick.trickNumber}"
     }
 
-    Column(
+    val isRoyal = tableTheme == TableTheme.CASINO_ROYAL
+
+    Box(
         modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        contentAlignment = Alignment.TopCenter
     ) {
-        // Book/Lead announcement placed cleanly ABOVE the circular table so cards never cover it
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(10.dp))
-                .background(if (trickWinner != null) Color(0xDD06231B) else Color(0x7706231B))
-                .then(
-                    if (trickWinner != null) {
-                        Modifier.border(1.2.dp, GoldAccent, RoundedCornerShape(10.dp))
-                    } else {
-                        Modifier.border(0.8.dp, Color(0x33FFFFFF), RoundedCornerShape(10.dp))
-                    }
-                )
-                .padding(horizontal = 12.dp, vertical = 4.dp)
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            Text(
-                text = statusText,
-                color = if (trickWinner != null) GoldAccent else Color.White.copy(alpha = 0.85f),
-                fontSize = if (diameter < 180.dp) 11.sp else 12.5.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
-        }
+            if (!isRoyal) {
+                // Classic Wood: Book/Lead pill cleanly above the circular table
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (trickWinner != null) Color(0xDD06231B) else Color(0x7706231B))
+                        .border(
+                            width = if (trickWinner != null) 1.2.dp else 0.8.dp,
+                            color = if (trickWinner != null) GoldAccent else Color(0x33FFFFFF),
+                            shape = RoundedCornerShape(10.dp)
+                        )
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = statusText,
+                        color = if (trickWinner != null) GoldAccent else Color.White.copy(alpha = 0.85f),
+                        fontSize = if (diameter < 180.dp) 11.sp else 12.5.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            } else {
+                Spacer(modifier = Modifier.height(14.dp))
+            }
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Box(
-            modifier = Modifier
-                .size(diameter)
-                .background(
-                    brush = Brush.radialGradient(
-                        colors = listOf(PokerGreenCenter, EmeraldFelt, EmeraldFeltDark)
+            Box(
+                modifier = Modifier
+                    .size(diameter)
+                    .background(
+                        brush = Brush.radialGradient(
+                            colors = if (isRoyal) {
+                                listOf(RoyalFeltCenter, RoyalFeltMid, RoyalFeltEdge)
+                            } else {
+                                listOf(PokerGreenCenter, EmeraldFelt, EmeraldFeltDark)
+                            }
+                        ),
+                        shape = CircleShape
+                    )
+                    .then(
+                        if (!isRoyal) {
+                            Modifier.border(
+                                width = if (trickWinner != null) 2.5.dp else 2.dp,
+                                color = if (trickWinner != null) GoldAccent.copy(alpha = 0.85f) else Color(0xFF4A2F18),
+                                shape = CircleShape
+                            )
+                        } else {
+                            Modifier
+                        }
                     ),
-                    shape = CircleShape
-                )
-                .border(
-                    width = if (trickWinner != null) 2.5.dp else 2.dp,
-                    color = if (trickWinner != null) GoldAccent.copy(alpha = 0.85f) else Color(0xFF4A2F18),
-                    shape = CircleShape
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            val winningPlay = if (trick.isComplete) TrickResolver.resolveWinner(trick, jokerMode) else null
+                contentAlignment = Alignment.Center
+            ) {
+                if (isRoyal) {
+                    // Ornate double-ring gold geometric filigree inspired by Casino Royal draft
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val rOuter = size.minDimension / 2f - 2.dp.toPx()
+                        val rInner = rOuter - 11.dp.toPx()
+                        val center = Offset(size.width / 2f, size.height / 2f)
+                        val activeGold = if (trickWinner != null) GoldAccent else BrassGold
+
+                        drawCircle(
+                            color = activeGold,
+                            radius = rOuter,
+                            center = center,
+                            style = Stroke(width = 2.dp.toPx())
+                        )
+                        drawCircle(
+                            color = BrassGoldDark,
+                            radius = rOuter - 3.dp.toPx(),
+                            center = center,
+                            style = Stroke(width = 1.dp.toPx())
+                        )
+                        drawCircle(
+                            color = activeGold.copy(alpha = 0.88f),
+                            radius = rInner,
+                            center = center,
+                            style = Stroke(width = 1.5.dp.toPx())
+                        )
+
+                        // Geometric chevron/diamond band between the concentric rings
+                        val segments = 32
+                        val path = Path()
+                        for (i in 0 until segments) {
+                            val a0 = (i * 2.0 * PI) / segments
+                            val aMid = ((i + 0.5) * 2.0 * PI) / segments
+                            val a1 = ((i + 1) * 2.0 * PI) / segments
+                            val p0 = Offset(center.x + (rInner * cos(a0)).toFloat(), center.y + (rInner * sin(a0)).toFloat())
+                            val pMid = Offset(center.x + ((rOuter - 3.dp.toPx()) * cos(aMid)).toFloat(), center.y + ((rOuter - 3.dp.toPx()) * sin(aMid)).toFloat())
+                            val p1 = Offset(center.x + (rInner * cos(a1)).toFloat(), center.y + (rInner * sin(a1)).toFloat())
+                            if (i == 0) path.moveTo(p0.x, p0.y)
+                            path.lineTo(pMid.x, pMid.y)
+                            path.lineTo(p1.x, p1.y)
+                        }
+                        drawPath(
+                            path = path,
+                            color = activeGold.copy(alpha = 0.55f),
+                            style = Stroke(width = 1.dp.toPx())
+                        )
+                    }
+                }
+
+                val winningPlay = if (trick.isComplete) TrickResolver.resolveWinner(trick, jokerMode) else null
 
         Box(
             modifier = Modifier
@@ -226,6 +306,30 @@ fun TrickCenterView(
                 )
             }
         }
+        }
+        }
+
+        if (isRoyal) {
+            // Casino Royal: Pill overlapping the top edge of the ornate gold ring
+            Box(
+                modifier = Modifier
+                    .zIndex(5f)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color(0xFF3E4528), Color(0xFF1F2C1E))
+                        )
+                    )
+                    .border(1.5.dp, if (trickWinner != null) GoldAccent else BrassGold, RoundedCornerShape(14.dp))
+                    .padding(horizontal = 16.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    text = statusText,
+                    color = if (trickWinner != null) GoldAccent else Color(0xFFF5F1E0),
+                    fontSize = if (diameter < 180.dp) 11.sp else 12.5.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
         }
     }
 }
