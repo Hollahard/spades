@@ -37,7 +37,7 @@ import kotlin.random.Random
 class GameRoom(
     val roomCode: String,
     val inviteUrl: String,
-    val hostUserId: String,
+    var hostUserId: String,
     initialHouseRules: RoomHouseRules,
     initialDisconnectPolicy: DisconnectPolicy,
     private val passcodeHash: String?,
@@ -101,6 +101,11 @@ class GameRoom(
         touchActivity()
         val existing = humanSeats.values.firstOrNull { it.userId == userId }
         if (existing != null) {
+            if (passcodeHash != null && existing.convertedToBot &&
+                !verifyPasscode(passcode ?: "", passcodeSalt ?: "", passcodeHash)
+            ) {
+                return false to "Incorrect room passcode."
+            }
             existing.socket = socket
             existing.isConnected = true
             existing.convertedToBot = false
@@ -108,7 +113,8 @@ class GameRoom(
             val reconnect = tokenService.issueReconnectToken(roomCode, userId, existing.seat)
             sendTo(socket, ServerWsMessage.RoomUpdated(buildLobbyLocked(), existing.seat, reconnect))
             if (matchStarted) {
-                sendTableSyncTo(existing)
+                stateSeq++
+                broadcastTableLocked()
                 scheduleProgressLocked()
             }
             broadcastRoomLocked()
@@ -120,7 +126,32 @@ class GameRoom(
         }
 
         if (matchStarted) {
-            return false to "Match already started in room $roomCode."
+            // Invite-only mid-session re-entry: if this invited player left cleanly or timed out past 60s
+            // and now returns via a resent link (same display name), let them reclaim their bot seat.
+            val cleanName = displayName.trim()
+            val reclaimable = humanSeats.values.firstOrNull {
+                it.convertedToBot && it.displayName.equals(cleanName, ignoreCase = true)
+            } ?: return false to "Match already started in room $roomCode."
+
+            val reclaimed = reclaimable.copy(
+                userId = userId,
+                displayName = cleanName,
+                socket = socket,
+                isConnected = true,
+                convertedToBot = false
+            )
+            humanSeats[reclaimable.seat] = reclaimed
+            if (reclaimable.seat == hostSeat) {
+                hostUserId = userId
+            }
+            clearDisconnectPauseIfResolvedLocked(reclaimed.seat)
+            val reconnect = tokenService.issueReconnectToken(roomCode, userId, reclaimed.seat)
+            sendTo(socket, ServerWsMessage.RoomUpdated(buildLobbyLocked(), reclaimed.seat, reconnect))
+            stateSeq++
+            broadcastTableLocked()
+            scheduleProgressLocked()
+            broadcastRoomLocked()
+            return true to null
         }
 
         // Prefer RESERVED_OPEN seats first if host held a spot, else any unoccupied seat (preferring partner seat first if host only)
@@ -241,7 +272,8 @@ class GameRoom(
         val newToken = tokenService.issueReconnectToken(roomCode, userId, member.seat)
         sendTo(socket, ServerWsMessage.RoomUpdated(buildLobbyLocked(), member.seat, newToken))
         if (matchStarted) {
-            sendTableSyncTo(member)
+            stateSeq++
+            broadcastTableLocked()
             scheduleProgressLocked()
         }
         broadcastRoomLocked()
@@ -445,11 +477,27 @@ class GameRoom(
         if (!matchStarted) {
             humanSeats.remove(member.seat)
             unoccupiedModes[member.seat] = SeatMode.BOT_FILL
+            if (userId == hostUserId) {
+                val nextHost = humanSeats.values.firstOrNull()
+                if (nextHost != null) {
+                    hostUserId = nextHost.userId
+                    hostSeat = nextHost.seat
+                }
+            }
         } else {
             member.isConnected = false
             member.socket = null
             member.convertedToBot = true
+            if (userId == hostUserId) {
+                val nextHost = humanSeats.values.firstOrNull { it.isConnected && !it.convertedToBot && it.userId != userId }
+                if (nextHost != null) {
+                    hostUserId = nextHost.userId
+                    hostSeat = nextHost.seat
+                }
+            }
             clearDisconnectPauseIfResolvedLocked(member.seat)
+            stateSeq++
+            broadcastTableLocked()
             scheduleProgressLocked()
         }
         sock?.let { sendTo(it, ServerWsMessage.LeftRoom) }

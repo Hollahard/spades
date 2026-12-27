@@ -1,6 +1,8 @@
 package com.spades.game.ui.screen
 
 import android.app.Activity
+import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -238,18 +240,36 @@ fun SpadesTableScreen(
                             modifier = Modifier.weight(1f)
                         )
                         val pausedSeat = uiState.pausedForSeat
+                        val room = uiState.onlineRoom
                         if (isHost && pausedSeat != null) {
-                            Text(
-                                text = "Bot Takeover",
-                                color = GoldAccent,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(Color(0x55000000))
-                                    .clickable { viewModel.forceOnlineBotTakeover(pausedSeat) }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (room != null) {
+                                    Text(
+                                        text = "Resend Link",
+                                        color = Color(0xFF80CBC4),
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(Color(0x55000000))
+                                            .clickable {
+                                                shareOnlineInvite(context, room.roomCode, room.inviteUrl)
+                                            }
+                                            .padding(horizontal = 7.dp, vertical = 4.dp)
+                                    )
+                                }
+                                Text(
+                                    text = "Bot Takeover",
+                                    color = GoldAccent,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(Color(0x55000000))
+                                        .clickable { viewModel.forceOnlineBotTakeover(pausedSeat) }
+                                        .padding(horizontal = 7.dp, vertical = 4.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -472,6 +492,11 @@ fun SpadesTableScreen(
                 onToggleMute = {
                     viewModel.toggleMute()
                 },
+                onlineRoomCode = uiState.onlineRoom?.roomCode,
+                onlineInviteUrl = uiState.onlineRoom?.inviteUrl,
+                onShareOnlineInvite = uiState.onlineRoom?.let { room ->
+                    { shareOnlineInvite(context, room.roomCode, room.inviteUrl) }
+                },
                 onOpenLobby = {
                     viewModel.openLobby()
                 },
@@ -497,6 +522,16 @@ fun SpadesTableScreen(
             )
         }
     }
+}
+
+private fun shareOnlineInvite(context: Context, roomCode: String, inviteUrl: String) {
+    val shareText = "Join my Hollahard Spades table! Code: $roomCode\nLink: $inviteUrl"
+    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, "Spades Invite: $roomCode")
+        putExtra(Intent.EXTRA_TEXT, shareText)
+    }
+    context.startActivity(Intent.createChooser(shareIntent, "Invite Friend to Spades"))
 }
 
 @Composable

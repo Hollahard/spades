@@ -80,6 +80,11 @@ class MainActivity : ComponentActivity() {
         vm.handleInviteDeepLink(code, origin)
     }
 
+    override fun onStart() {
+        super.onStart()
+        activeViewModel?.onAppForegrounded()
+    }
+
     override fun onStop() {
         activeViewModel?.saveActiveMatchIfInProgress()
         super.onStop()

@@ -55,7 +55,7 @@ class OkHttpOnlineMatchClient : OnlineMatchClient {
         .connectTimeout(60, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.SECONDS)
-        .pingInterval(15, TimeUnit.SECONDS)
+        .pingInterval(25, TimeUnit.SECONDS)
         .build()
 
     private val _events = MutableSharedFlow<OnlineSocketEvent>(extraBufferCapacity = 64)

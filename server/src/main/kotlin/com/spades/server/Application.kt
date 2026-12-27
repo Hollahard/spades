@@ -64,8 +64,8 @@ fun Application.configureSpadesServer(
     }
 
     install(WebSockets) {
-        pingPeriodMillis = 15_000L
-        timeoutMillis = 30_000L
+        pingPeriodMillis = 25_000L
+        timeoutMillis = 300_000L // Hold backgrounded connections >= 5 minutes without dropping
     }
 
     routing {

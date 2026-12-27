@@ -570,5 +570,21 @@ class SpadesGameViewModelTest {
         assertEquals(7L, playMsg.stateSeq)
         assertTrue(playMsg.moveId.isNotBlank())
         assertEquals(WireCard.from(myNorthCard), playMsg.card)
+
+        // Leaving mid-match preserves reconnect info so user can re-enter same session;
+        // returning to foreground while disconnected auto-triggers ReconnectSession
+        credStore.updateReconnectInfo("SPD-7K4Q", "tok-reconnect-7")
+        vm.leaveOnlineRoom()
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals("SPD-7K4Q", credStore.loadCredentials()?.lastRoomCode)
+
+        // Simulate active online match experiencing background disconnect -> onAppForegrounded reconnects
+        fakeEvents.tryEmit(OnlineSocketEvent.TableSynced(tableSync))
+        testDispatcher.scheduler.advanceUntilIdle()
+        fakeEvents.tryEmit(OnlineSocketEvent.Disconnected("Socket closed by OS"))
+        testDispatcher.scheduler.advanceUntilIdle()
+        vm.onAppForegrounded()
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(sentMessages.any { it is ClientWsMessage.ReconnectSession && it.roomCode == "SPD-7K4Q" })
     }
 }

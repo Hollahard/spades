@@ -52,6 +52,9 @@ fun GameSettingsDialog(
     onToggleSoloTimer: (Boolean) -> Unit = {},
     onTimerDurationSelected: (Int) -> Unit = {},
     onToggleMute: () -> Unit,
+    onlineRoomCode: String? = null,
+    onlineInviteUrl: String? = null,
+    onShareOnlineInvite: (() -> Unit)? = null,
     onOpenLobby: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
@@ -313,6 +316,27 @@ fun GameSettingsDialog(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
+                if (matchPlayMode == MatchPlayMode.ONLINE_MULTIPLAYER && !onlineInviteUrl.isNullOrBlank() && onShareOnlineInvite != null) {
+                    Button(
+                        onClick = onShareOnlineInvite,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF1565C0),
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(38.dp)
+                    ) {
+                        Text(
+                            text = "📤 SHARE INVITE (${onlineRoomCode ?: "TABLE"})",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.5.sp
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+
                 if (onOpenLobby != null) {
                     OutlinedButton(
                         onClick = {
@@ -326,10 +350,14 @@ fun GameSettingsDialog(
                             .height(38.dp)
                     ) {
                         Text(
-                            text = "👤 LOBBY / SWITCH PLAYER",
+                            text = if (matchPlayMode == MatchPlayMode.ONLINE_MULTIPLAYER) {
+                                "🚪 LEAVE TABLE (BOT TAKES MY SEAT)"
+                            } else {
+                                "👤 LOBBY / SWITCH PLAYER"
+                            },
                             color = GoldAccent,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 11.5.sp
+                            fontSize = 11.sp
                         )
                     }
                     Spacer(modifier = Modifier.height(8.dp))

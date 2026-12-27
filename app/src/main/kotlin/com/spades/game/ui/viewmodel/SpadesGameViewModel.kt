@@ -148,6 +148,7 @@ class SpadesGameViewModel(
     private var turnTimerJob: Job? = null
     private var activeTurnKey: String? = null
     private var lastOnlineStateSeq: Long = 0L
+    private var autoReconnectAttempted: Boolean = false
     private val pendingOnlineActions = mutableListOf<ClientWsMessage>()
 
     // Per-match stat accumulators recorded once when phase reaches GAME_OVER
@@ -370,9 +371,20 @@ class SpadesGameViewModel(
         sendOrConnectThenSend(ClientWsMessage.StartRoomMatch)
     }
 
+    fun onAppForegrounded() {
+        val ui = _uiState.value
+        if (ui.isOnlineMatch && !ui.onlineConnected) {
+            autoReconnectAttempted = false
+            reconnectOnlineRoom()
+        }
+    }
+
     fun leaveOnlineRoom() {
+        val wasInActiveMatch = _uiState.value.isOnlineMatch
         onlineMatchClient.send(ClientWsMessage.LeaveRoom)
-        onlineCredentialStore.updateReconnectInfo(null, null)
+        if (!wasInActiveMatch) {
+            onlineCredentialStore.updateReconnectInfo(null, null)
+        }
         pendingOnlineActions.clear()
         _uiState.update {
             it.copy(
@@ -434,6 +446,7 @@ class SpadesGameViewModel(
     private fun handleOnlineSocketEvent(event: OnlineSocketEvent) {
         when (event) {
             is OnlineSocketEvent.Connected -> {
+                autoReconnectAttempted = false
                 _uiState.update { it.copy(onlineConnected = true, onlineLoading = false, onlineError = null) }
                 if (pendingOnlineActions.isNotEmpty()) {
                     val queued = pendingOnlineActions.toList()
@@ -455,12 +468,23 @@ class SpadesGameViewModel(
             }
             is OnlineSocketEvent.TableSynced -> applyOnlineTableSync(event.table)
             is OnlineSocketEvent.ActionRejected -> {
-                _uiState.update { it.copy(onlineLoading = false, onlineError = event.message) }
+                if (event.code == "ROOM_NOT_FOUND" || event.code == "RECONNECT_FAILED") {
+                    onlineCredentialStore.updateReconnectInfo(null, null)
+                }
+                _uiState.update {
+                    it.copy(
+                        onlineLoading = false,
+                        onlineError = event.message,
+                        onlineAuthSession = onlineCredentialStore.loadCredentials()
+                    )
+                }
                 showToast(event.message)
             }
             is OnlineSocketEvent.Toast -> showToast(event.message)
             is OnlineSocketEvent.LeftRoom -> {
-                onlineCredentialStore.updateReconnectInfo(null, null)
+                if (!_uiState.value.isOnlineMatch) {
+                    onlineCredentialStore.updateReconnectInfo(null, null)
+                }
                 _uiState.update {
                     it.copy(
                         onlineRoom = null,
@@ -472,6 +496,10 @@ class SpadesGameViewModel(
                 }
             }
             is OnlineSocketEvent.Disconnected -> {
+                val shouldAutoRecover = _uiState.value.isOnlineMatch &&
+                    !autoReconnectAttempted &&
+                    !event.reason.contains("401") &&
+                    !event.reason.contains("Client disconnect")
                 _uiState.update {
                     it.copy(
                         onlineConnected = false,
@@ -479,7 +507,10 @@ class SpadesGameViewModel(
                         onlineError = if (it.isOnlineMatch) null else event.reason
                     )
                 }
-                if (_uiState.value.isOnlineMatch) {
+                if (shouldAutoRecover) {
+                    autoReconnectAttempted = true
+                    reconnectOnlineRoom()
+                } else if (_uiState.value.isOnlineMatch) {
                     showToast("Online connection lost: ${event.reason}")
                 }
             }
