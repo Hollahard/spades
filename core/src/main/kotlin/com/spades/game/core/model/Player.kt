@@ -19,9 +19,9 @@ enum class Team(val displayName: String) {
 
 enum class PlayerPosition(val displayName: String, val isHuman: Boolean = false) {
     SOUTH("You", isHuman = true),
-    WEST("Left (Bot)"),
-    NORTH("Partner (Top)"),
-    EAST("Right (Bot)");
+    WEST("Left"),
+    NORTH("Partner"),
+    EAST("Right");
 
     val team: Team
         get() = when (this) {

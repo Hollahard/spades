@@ -208,9 +208,9 @@ class SpadesGameViewModelTest {
         assertEquals(AppScreen.TABLE, state.currentScreen)
         assertEquals("Duke", state.gameState.rawNameFor(PlayerPosition.SOUTH))
         assertTrue(state.gameState.rawNameFor(PlayerPosition.NORTH) in BotNameProvider.BOT_NAMES)
-        assertTrue(state.gameState.badgeNameFor(PlayerPosition.NORTH).endsWith("(Top)"))
-        assertTrue(state.gameState.badgeNameFor(PlayerPosition.WEST).endsWith("(Left)"))
-        assertTrue(state.gameState.badgeNameFor(PlayerPosition.EAST).endsWith("(Right)"))
+        assertEquals(state.gameState.rawNameFor(PlayerPosition.NORTH), state.gameState.badgeNameFor(PlayerPosition.NORTH))
+        assertEquals(state.gameState.rawNameFor(PlayerPosition.WEST), state.gameState.badgeNameFor(PlayerPosition.WEST))
+        assertEquals(state.gameState.rawNameFor(PlayerPosition.EAST), state.gameState.badgeNameFor(PlayerPosition.EAST))
 
         // Profile creation + PIN sign-in flow
         viewModel.openLobby()

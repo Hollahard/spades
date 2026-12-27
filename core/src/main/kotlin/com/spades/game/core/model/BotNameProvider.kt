@@ -93,10 +93,7 @@ object BotNameProvider {
     }
 
     /**
-     * Formats badge display strings as "Name (Seat)" for bots and raw Name for human SOUTH.
+     * Returns clean player/bot display names without appending seat-position parentheses.
      */
-    fun formatBadgeName(position: PlayerPosition, rawName: String): String {
-        val seat = seatLabel(position)
-        return if (seat.isEmpty()) rawName else "$rawName ($seat)"
-    }
+    fun formatBadgeName(position: PlayerPosition, rawName: String): String = rawName
 }

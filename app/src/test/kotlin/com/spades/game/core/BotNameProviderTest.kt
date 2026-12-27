@@ -38,10 +38,10 @@ class BotNameProviderTest {
     }
 
     @Test
-    fun formatBadgeName_appendsRelativeSeatForBotsAndKeepsHumanNameClean() {
-        assertEquals("Duke (Top)", BotNameProvider.formatBadgeName(PlayerPosition.NORTH, "Duke"))
-        assertEquals("LaToya (Left)", BotNameProvider.formatBadgeName(PlayerPosition.WEST, "LaToya"))
-        assertEquals("Marcus (Right)", BotNameProvider.formatBadgeName(PlayerPosition.EAST, "Marcus"))
+    fun formatBadgeName_keepsNamesCleanWithoutSeatParentheses() {
+        assertEquals("Duke", BotNameProvider.formatBadgeName(PlayerPosition.NORTH, "Duke"))
+        assertEquals("LaToya", BotNameProvider.formatBadgeName(PlayerPosition.WEST, "LaToya"))
+        assertEquals("Marcus", BotNameProvider.formatBadgeName(PlayerPosition.EAST, "Marcus"))
         assertEquals("Alex", BotNameProvider.formatBadgeName(PlayerPosition.SOUTH, "Alex"))
     }
 }
