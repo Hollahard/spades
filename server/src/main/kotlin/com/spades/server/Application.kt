@@ -113,7 +113,7 @@ fun Application.configureSpadesServer(
                 <body>
                   <div class="card">
                     <h2>♠ HollaHard Spades Invite</h2>
-                    <p>You've been invited to a private Friends-Only Spades booth.</p>
+                    <p>You've been invited to a private Friends-Only Spades booth <strong>(Beta)</strong>.</p>
                     <div class="code">$safeCode</div>
                     <a class="btn" href="$deepLink">Open HollaHard Spades</a>
                     <p style="margin-top:18px;">No app open? Launch <strong>HollaHard Spades</strong>, open the <strong>Friends</strong> tab, enter your name, and join code <strong>$safeCode</strong>.</p>
@@ -150,7 +150,7 @@ fun Application.configureSpadesServer(
                     <h2>1. Local Profiles &amp; Stats (On-Device Only)</h2>
                     <p>When you create a local profile with a username and 4-digit PIN, your profile, PIN, match history, saved in-progress hands, and adaptive AI preferences are stored locally on your device. They are never uploaded to our servers. You can permanently delete any local profile and all associated data inside the app at any time.</p>
 
-                    <h2>2. Friends-Only Online Play</h2>
+                    <h2>2. Friends-Only Online Play (Beta)</h2>
                     <p>When you choose to join or host an invite-only online room, the game server temporarily processes your chosen display name, room code, seat assignment, and active match state so players can play together. All network traffic is encrypted over HTTPS/WSS. Room state lives in memory for active sessions and expires automatically when idle. Session tokens stored on your device are encrypted with Android Keystore (AES-256-GCM).</p>
 
                     <h2>3. No Ads, Tracking, or Data Sales</h2>

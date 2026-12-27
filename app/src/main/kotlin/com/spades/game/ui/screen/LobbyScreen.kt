@@ -390,6 +390,7 @@ fun LobbyScreen(
                     label = "Friends",
                     icon = SpadesVectors.Friends,
                     selected = selectedTab == LobbyTab.ONLINE,
+                    badge = "BETA",
                     onClick = {
                         selectedTab = LobbyTab.ONLINE
                         localValidationError = null
@@ -643,11 +644,42 @@ fun LobbyScreen(
                         HorizontalDivider(color = Color(0x22FFFFFF))
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Switch to Friends to host an invite-only private table or join via invite link!",
+                            text = "Switch to Friends (Beta) to host an invite-only private table or join via invite link!",
                             fontSize = 10.5.sp,
                             color = Color(0xFF80CBC4)
                         )
                     } else if (selectedTab == LobbyTab.ONLINE) {
+                        // Multiplayer Beta Notice Banner
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 10.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(0x33FFD700))
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(GoldAccent)
+                                    .padding(horizontal = 5.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "BETA",
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = Color(0xFF111111)
+                                )
+                            }
+                            Text(
+                                text = "Multiplayer mode is in Beta — expect occasional reconnects or brief server wake-up delays.",
+                                fontSize = 10.sp,
+                                color = Color(0xFFFFF8E1),
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                         if (onlineError != null) {
                             Box(
                                 modifier = Modifier
@@ -1451,7 +1483,8 @@ private fun LobbyTabButton(
     icon: ImageVector,
     selected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    badge: String? = null
 ) {
     val contentColor = if (selected) Color(0xFF111111) else Color.White
     Box(
@@ -1460,7 +1493,7 @@ private fun LobbyTabButton(
             .clip(RoundedCornerShape(8.dp))
             .background(if (selected) GoldAccent else Color.Transparent)
             .clickable { onClick() }
-            .padding(vertical = 8.dp, horizontal = 6.dp),
+            .padding(vertical = 8.dp, horizontal = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
@@ -1471,15 +1504,32 @@ private fun LobbyTabButton(
                 imageVector = icon,
                 contentDescription = null,
                 tint = contentColor,
-                modifier = Modifier.size(15.dp)
+                modifier = Modifier.size(14.dp)
             )
-            Spacer(modifier = Modifier.width(5.dp))
+            Spacer(modifier = Modifier.width(4.dp))
             Text(
                 text = label,
-                fontSize = 12.sp,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold,
+                maxLines = 1,
                 color = contentColor
             )
+            if (badge != null) {
+                Spacer(modifier = Modifier.width(3.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(if (selected) Color(0xFF111111) else GoldAccent)
+                        .padding(horizontal = 3.dp, vertical = 1.dp)
+                ) {
+                    Text(
+                        text = badge,
+                        fontSize = 7.sp,
+                        fontWeight = FontWeight.Black,
+                        color = if (selected) GoldAccent else Color(0xFF111111)
+                    )
+                }
+            }
         }
     }
 }
