@@ -53,6 +53,7 @@ import com.spades.game.network.OkHttpOnlineMatchClient
 import com.spades.game.network.OnlineMatchClient
 import com.spades.game.network.OnlineSocketEvent
 import com.spades.game.ui.audio.SoundManager
+import com.spades.game.ui.components.DECK_SHUFFLE_DURATION_MS
 import com.spades.game.ui.theme.TableTheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -928,7 +929,12 @@ class SpadesGameViewModel(
         }
         _uiState.update { it.copy(isShuffling = true) }
         shuffleJob = viewModelScope.launch {
-            delay(1150L)
+            // 3.7s full 4-phase shuffle (spread -> riffle -> bridge -> waterfall)
+            delay(1000L)
+            soundManager?.playShuffle()
+            delay(1700L)
+            soundManager?.playSlide()
+            delay((DECK_SHUFFLE_DURATION_MS - 2700).coerceAtLeast(300).toLong())
             _uiState.update { it.copy(isShuffling = false) }
             onFinished()
         }

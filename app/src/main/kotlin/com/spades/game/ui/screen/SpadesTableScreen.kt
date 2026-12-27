@@ -496,7 +496,7 @@ fun SpadesTableScreen(
                 )
 
                 // Bidding Controls (with Blind Nil unseen prompt, explicit Place Bid confirmation, and mode rules)
-                if (gs.phase == GamePhase.BIDDING && gs.currentTurn == viewerSeat) {
+                if (gs.phase == GamePhase.BIDDING && gs.currentTurn == viewerSeat && !uiState.isShuffling) {
                     BiddingBar(
                         suggestedBid = uiState.suggestedBid,
                         gameMode = gs.gameMode,
