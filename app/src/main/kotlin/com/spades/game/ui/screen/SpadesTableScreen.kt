@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -160,10 +161,9 @@ fun SpadesTableScreen(
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-    // Adaptive sizing expanding center trick table cleanly between Left/Right badges
-    val trickDiameter = if (isLandscape) 160.dp else (configuration.screenWidthDp - 184).coerceIn(190, 224).dp
-    val trickCardWidth = if (isLandscape) 38.dp else 52.dp
-    val trickCardHeight = if (isLandscape) 54.dp else 72.dp
+    // Adaptive card sizing for Portrait vs Landscape
+    val trickCardWidth = if (isLandscape) 38.dp else 48.dp
+    val trickCardHeight = if (isLandscape) 54.dp else 66.dp
     val handCardWidth = if (isLandscape) 46.dp else 56.dp
     val handCardHeight = if (isLandscape) 68.dp else 86.dp
 
@@ -305,13 +305,21 @@ fun SpadesTableScreen(
             )
 
             // 3. Center Table Area (Left, Trick Center, Right)
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
                     .padding(horizontal = if (isLandscape) 16.dp else 8.dp),
                 contentAlignment = Alignment.Center
             ) {
+                val maxCircleW = (maxWidth - 188.dp).coerceAtLeast(164.dp)
+                val maxCircleH = (maxHeight - 46.dp).coerceAtLeast(156.dp)
+                val dynamicDiameter = if (isLandscape) {
+                    150.dp
+                } else {
+                    minOf(maxCircleW, maxCircleH, 212.dp)
+                }
+
                 // Left Opponent
                 PlayerBadgeView(
                     position = leftSeat,
@@ -328,7 +336,7 @@ fun SpadesTableScreen(
                     modifier = Modifier.align(Alignment.CenterStart)
                 )
 
-                // Active Trick Center (with trick winner dwell & sweep animation)
+                // Active Trick Center (with Book announcement above table & sweep animation)
                 TrickCenterView(
                     trick = gs.currentTrick,
                     spadesBroken = gs.spadesBroken,
@@ -338,7 +346,7 @@ fun SpadesTableScreen(
                     viewerSeat = viewerSeat,
                     jokerMode = gs.jokerMode,
                     isCutthroat = gs.isCutthroat,
-                    diameter = trickDiameter,
+                    diameter = dynamicDiameter,
                     cardWidth = trickCardWidth,
                     cardHeight = trickCardHeight,
                     modifier = Modifier.align(Alignment.Center)
