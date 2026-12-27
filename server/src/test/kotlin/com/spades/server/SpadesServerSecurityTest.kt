@@ -101,7 +101,11 @@ class SpadesServerSecurityTest {
 
         val assetLinks = client.get("/.well-known/assetlinks.json")
         assertEquals(HttpStatusCode.OK, assetLinks.status)
-        assertTrue(assetLinks.bodyAsText().contains("com.spades.game"))
+        assertTrue(assetLinks.bodyAsText().contains("com.hollahard.spades"))
+
+        val privacyResp = client.get("/privacy")
+        assertEquals(HttpStatusCode.OK, privacyResp.status)
+        assertTrue(privacyResp.bodyAsText().contains("HollaHard Spades — Privacy Policy"))
     }
 
     @Test

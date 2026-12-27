@@ -81,7 +81,7 @@ fun Application.configureSpadesServer(
                   "relation": ["delegate_permission/common.handle_all_urls"],
                   "target": {
                     "namespace": "android_app",
-                    "package_name": "com.spades.game",
+                    "package_name": "com.hollahard.spades",
                     "sha256_cert_fingerprints": ["$sha"]
                   }
                 }]
@@ -112,11 +112,63 @@ fun Application.configureSpadesServer(
                 </head>
                 <body>
                   <div class="card">
-                    <h2>♠ Hollahard Spades Invite</h2>
+                    <h2>♠ HollaHard Spades Invite</h2>
                     <p>You've been invited to a private Friends-Only Spades booth.</p>
                     <div class="code">$safeCode</div>
-                    <a class="btn" href="$deepLink">Open Spades App</a>
-                    <p style="margin-top:18px;">No app open? Launch <strong>Spades</strong>, open the <strong>🤝 Friends</strong> tab, enter your name, and join code <strong>$safeCode</strong>.</p>
+                    <a class="btn" href="$deepLink">Open HollaHard Spades</a>
+                    <p style="margin-top:18px;">No app open? Launch <strong>HollaHard Spades</strong>, open the <strong>Friends</strong> tab, enter your name, and join code <strong>$safeCode</strong>.</p>
+                  </div>
+                </body>
+                </html>
+            """.trimIndent()
+            call.respondText(html, ContentType.Text.Html)
+        }
+
+        // Public Privacy Policy for Google Play Store listing
+        get("/privacy") {
+            val html = """
+                <!DOCTYPE html>
+                <html lang="en">
+                <head>
+                  <meta charset="utf-8" />
+                  <meta name="viewport" content="width=device-width,initial-scale=1" />
+                  <title>HollaHard Spades — Privacy Policy</title>
+                  <style>
+                    body { font-family: system-ui, -apple-system, sans-serif; background:#09261E; color:#eef5f1; margin:0; padding:28px 16px; line-height:1.6; }
+                    .card { max-width:680px; margin:0 auto; background:#0D3B2E; border:1px solid rgba(255,215,0,0.45); border-radius:16px; padding:28px; }
+                    h1 { color:#FFD700; margin-top:0; font-size:24px; }
+                    h2 { color:#FFD700; font-size:16px; margin-top:22px; }
+                    p, li { color:#dce9e2; font-size:14px; }
+                  </style>
+                </head>
+                <body>
+                  <div class="card">
+                    <h1>HollaHard Spades — Privacy Policy</h1>
+                    <p><strong>Effective Date:</strong> December 27, 2026</p>
+                    <p>HollaHard Spades is a card game built for local solo play and private, invite-only games with friends. We keep data collection minimal and transparent.</p>
+
+                    <h2>1. Local Profiles &amp; Stats (On-Device Only)</h2>
+                    <p>When you create a local profile with a username and 4-digit PIN, your profile, PIN, match history, saved in-progress hands, and adaptive AI preferences are stored locally on your device. They are never uploaded to our servers. You can permanently delete any local profile and all associated data inside the app at any time.</p>
+
+                    <h2>2. Friends-Only Online Play</h2>
+                    <p>When you choose to join or host an invite-only online room, the game server temporarily processes your chosen display name, room code, seat assignment, and active match state so players can play together. All network traffic is encrypted over HTTPS/WSS. Room state lives in memory for active sessions and expires automatically when idle. Session tokens stored on your device are encrypted with Android Keystore (AES-256-GCM).</p>
+
+                    <h2>3. No Ads, Tracking, or Data Sales</h2>
+                    <ul>
+                      <li>No third-party advertising SDKs.</li>
+                      <li>No third-party analytics or behavioral tracking.</li>
+                      <li>No selling, renting, or sharing of user data.</li>
+                      <li>No Google Play Games, Facebook, email, or phone number required.</li>
+                    </ul>
+
+                    <h2>4. Audio &amp; Text-to-Speech</h2>
+                    <p>Sound effects play locally from bundled audio assets, and optional table-talk voice bites use Android's built-in on-device Text-to-Speech engine. No microphone access is requested or recorded.</p>
+
+                    <h2>5. Children's Privacy &amp; Content</h2>
+                    <p>HollaHard Spades does not knowingly collect personal information from children under 13.</p>
+
+                    <h2>6. Changes &amp; Contact</h2>
+                    <p>If this policy changes, the updated version will be published at this URL. For questions or privacy requests, please open an issue at <a style="color:#FFD700;" href="https://github.com/Hollahard/spades">github.com/Hollahard/spades</a>.</p>
                   </div>
                 </body>
                 </html>

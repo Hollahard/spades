@@ -1,14 +1,35 @@
+import java.util.Properties
+
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
   alias(libs.plugins.kotlin.serialization)
 }
 
+val keystoreProps = Properties().apply {
+  val propsFile = rootProject.file("keystore.properties")
+  if (propsFile.isFile) {
+    propsFile.inputStream().use { load(it) }
+  }
+}
+
+fun releaseSigningValue(propKey: String, envKey: String): String? =
+  (keystoreProps.getProperty(propKey) ?: System.getenv(envKey))?.trim()?.takeIf { it.isNotEmpty() }
+
+val uploadStoreFilePath = releaseSigningValue("storeFile", "SPADES_UPLOAD_STORE_FILE")
+val uploadStorePassword = releaseSigningValue("storePassword", "SPADES_UPLOAD_STORE_PASSWORD")
+val uploadKeyAlias = releaseSigningValue("keyAlias", "SPADES_UPLOAD_KEY_ALIAS")
+val uploadKeyPassword = releaseSigningValue("keyPassword", "SPADES_UPLOAD_KEY_PASSWORD")
+val hasReleaseSigning = uploadStoreFilePath != null &&
+  uploadStorePassword != null &&
+  uploadKeyAlias != null &&
+  uploadKeyPassword != null
+
 android {
   namespace = "com.spades.game"
   compileSdk = 36
   defaultConfig {
-    applicationId = "com.spades.game"
+    applicationId = "com.hollahard.spades"
     minSdk = 26
     targetSdk = 36
     versionCode = 1
@@ -22,12 +43,24 @@ android {
       keyAlias = "androiddebugkey"
       keyPassword = "android"
     }
+    if (hasReleaseSigning) {
+      create("release") {
+        storeFile = file(uploadStoreFilePath!!)
+        storePassword = uploadStorePassword
+        keyAlias = uploadKeyAlias
+        keyPassword = uploadKeyPassword
+      }
+    }
   }
 
   buildTypes {
     release {
-      isMinifyEnabled = false
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+      if (hasReleaseSigning) {
+        signingConfig = signingConfigs.getByName("release")
+      }
     }
   }
   compileOptions {

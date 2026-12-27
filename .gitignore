@@ -13,6 +13,10 @@
 **/build/
 *.apk
 *.aab
+*.jks
+keystore.properties
+release.keystore
+upload-keystore.keystore
 /captures
 .externalNativeBuild
 .cxx
