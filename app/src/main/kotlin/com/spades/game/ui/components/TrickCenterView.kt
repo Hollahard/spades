@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -35,8 +36,11 @@ import com.spades.game.core.model.PlayerPosition
 import com.spades.game.core.model.Rank
 import com.spades.game.core.model.Trick
 import com.spades.game.core.rules.TrickResolver
+import com.spades.game.ui.theme.EmeraldFelt
+import com.spades.game.ui.theme.EmeraldFeltDark
 import com.spades.game.ui.theme.FeltAccent
 import com.spades.game.ui.theme.GoldAccent
+import com.spades.game.ui.theme.PokerGreenCenter
 
 @Composable
 fun TrickCenterView(
@@ -138,10 +142,15 @@ fun TrickCenterView(
         Box(
             modifier = Modifier
                 .size(diameter)
-                .background(FeltAccent.copy(alpha = 0.45f), shape = CircleShape)
+                .background(
+                    brush = Brush.radialGradient(
+                        colors = listOf(PokerGreenCenter, EmeraldFelt, EmeraldFeltDark)
+                    ),
+                    shape = CircleShape
+                )
                 .border(
-                    1.5.dp,
-                    if (trickWinner != null) GoldAccent.copy(alpha = 0.7f) else Color(0x33FFFFFF),
+                    width = if (trickWinner != null) 2.5.dp else 2.dp,
+                    color = if (trickWinner != null) GoldAccent.copy(alpha = 0.85f) else Color(0xFF4A2F18),
                     shape = CircleShape
                 ),
             contentAlignment = Alignment.Center

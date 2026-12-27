@@ -63,6 +63,9 @@ import com.spades.game.ui.components.TurnTimerPopup
 import com.spades.game.ui.theme.EmeraldFelt
 import com.spades.game.ui.theme.EmeraldFeltDark
 import com.spades.game.ui.theme.GoldAccent
+import com.spades.game.ui.theme.WoodTableDark
+import com.spades.game.ui.theme.WoodTableLight
+import com.spades.game.ui.theme.WoodTableMid
 import com.spades.game.ui.viewmodel.AppScreen
 import com.spades.game.ui.viewmodel.GameSpeed
 import com.spades.game.ui.viewmodel.SpadesGameViewModel
@@ -172,8 +175,8 @@ fun SpadesTableScreen(
             .fillMaxSize()
             .background(
                 Brush.radialGradient(
-                    colors = listOf(EmeraldFelt, EmeraldFeltDark),
-                    radius = if (isLandscape) 800f else 1200f
+                    colors = listOf(WoodTableLight, WoodTableMid, WoodTableDark),
+                    radius = if (isLandscape) 900f else 1350f
                 )
             )
             .statusBarsPadding()
