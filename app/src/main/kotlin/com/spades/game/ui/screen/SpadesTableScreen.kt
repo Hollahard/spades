@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.spades.game.core.model.GameMode
+import com.spades.game.core.model.JokerMode
 import com.spades.game.core.model.PlayerPosition
 import com.spades.game.core.model.Team
 import com.spades.game.core.state.GamePhase
@@ -90,6 +91,8 @@ fun SpadesTableScreen(
                 activeSession = uiState.activeSession,
                 savedProfiles = uiState.savedProfiles,
                 initialMode = uiState.gameState.gameMode,
+                initialJokerMode = uiState.gameState.jokerMode,
+                cutthroatBagLimit = uiState.gameState.cutthroatBagLimit,
                 initialDifficulty = uiState.gameState.aiDifficulty,
                 targetWinningScore = uiState.gameState.targetWinningScore,
                 matchPlayMode = uiState.gameState.matchPlayMode,
@@ -125,6 +128,8 @@ fun SpadesTableScreen(
                 onLeaveOnlineRoom = viewModel::leaveOnlineRoom,
                 onClearPendingInvite = viewModel::clearPendingInviteCode,
                 onClearOnlineError = viewModel::clearOnlineError,
+                onJokerModeSelected = viewModel::setJokerMode,
+                onCutthroatBagLimitSelected = viewModel::setCutthroatBagLimit,
                 onTargetWinningScoreSelected = viewModel::setTargetWinningScore,
                 onToggleSoloTimer = viewModel::setTurnTimerEnabledInSolo,
                 onTimerDurationSelected = viewModel::setTurnTimerDuration,
@@ -182,6 +187,12 @@ fun SpadesTableScreen(
                 round = gs.roundNumber,
                 targetWinningScore = gs.targetWinningScore,
                 gameMode = gs.gameMode,
+                jokerMode = gs.jokerMode,
+                isCutthroat = gs.isCutthroat,
+                cutthroatBagLimit = gs.cutthroatBagLimit,
+                playerScores = gs.playerScores,
+                playerNames = gs.playerNames,
+                viewerSeat = viewerSeat,
                 nsScore = gs.teamScores[myTeam] ?: 0,
                 nsBags = gs.cumulativeBags[myTeam] ?: 0,
                 nsBidSummary = gs.teamBidSummary(myTeam),
@@ -275,7 +286,7 @@ fun SpadesTableScreen(
                 }
             }
 
-            // 2. Partner Seat (Top)
+            // 2. Partner / Top Seat
             PlayerBadgeView(
                 position = topSeat,
                 cardCount = gs.cardCountFor(topSeat),
@@ -285,6 +296,9 @@ fun SpadesTableScreen(
                 isCompact = isLandscape,
                 playerName = if (uiState.isOnlineMatch) "${gs.rawNameFor(topSeat)} (Top)" else gs.badgeNameFor(topSeat),
                 viewerSeat = viewerSeat,
+                isCutthroat = gs.isCutthroat,
+                cutthroatScore = gs.playerScores[topSeat],
+                cutthroatBags = gs.playerBags[topSeat],
                 modifier = Modifier.padding(top = if (isLandscape) 0.dp else 4.dp)
             )
 
@@ -306,6 +320,9 @@ fun SpadesTableScreen(
                     isCompact = true,
                     playerName = if (uiState.isOnlineMatch) "${gs.rawNameFor(leftSeat)} (Left)" else gs.badgeNameFor(leftSeat),
                     viewerSeat = viewerSeat,
+                    isCutthroat = gs.isCutthroat,
+                    cutthroatScore = gs.playerScores[leftSeat],
+                    cutthroatBags = gs.playerBags[leftSeat],
                     modifier = Modifier.align(Alignment.CenterStart)
                 )
 
@@ -317,6 +334,8 @@ fun SpadesTableScreen(
                     isSweeping = uiState.isSweeping,
                     playerNames = gs.playerNames,
                     viewerSeat = viewerSeat,
+                    jokerMode = gs.jokerMode,
+                    isCutthroat = gs.isCutthroat,
                     diameter = trickDiameter,
                     cardWidth = trickCardWidth,
                     cardHeight = trickCardHeight,
@@ -333,6 +352,9 @@ fun SpadesTableScreen(
                     isCompact = true,
                     playerName = if (uiState.isOnlineMatch) "${gs.rawNameFor(rightSeat)} (Right)" else gs.badgeNameFor(rightSeat),
                     viewerSeat = viewerSeat,
+                    isCutthroat = gs.isCutthroat,
+                    cutthroatScore = gs.playerScores[rightSeat],
+                    cutthroatBags = gs.playerBags[rightSeat],
                     modifier = Modifier.align(Alignment.CenterEnd)
                 )
 
@@ -390,6 +412,9 @@ fun SpadesTableScreen(
                     isCompact = isLandscape,
                     playerName = gs.rawNameFor(viewerSeat),
                     viewerSeat = viewerSeat,
+                    isCutthroat = gs.isCutthroat,
+                    cutthroatScore = gs.playerScores[viewerSeat],
+                    cutthroatBags = gs.playerBags[viewerSeat],
                     modifier = Modifier.padding(bottom = if (isLandscape) 2.dp else 4.dp)
                 )
 
@@ -414,6 +439,7 @@ fun SpadesTableScreen(
                     legalCards = uiState.legalCards,
                     selectedCard = uiState.selectedCard,
                     isMyTurn = gs.phase == GamePhase.PLAYING && gs.currentTurn == viewerSeat,
+                    jokerMode = gs.jokerMode,
                     isFaceUp = uiState.areHumanCardsFaceUp,
                     cardWidth = handCardWidth,
                     cardHeight = handCardHeight,
@@ -432,42 +458,48 @@ fun SpadesTableScreen(
         }
 
         // 5. Round End / Game Over Score Sheet Modal
-        if (gs.phase == GamePhase.ROUND_ENDED || gs.phase == GamePhase.GAME_OVER) {
-            gs.roundSummary?.let { summary ->
-                ScoreSheetModal(
-                    roundSummary = summary,
-                    isGameOver = gs.phase == GamePhase.GAME_OVER,
-                    winningTeam = gs.winningTeam,
-                    playerNames = gs.playerNames,
-                    targetWinningScore = gs.targetWinningScore,
-                    isFirstHandBoston = gs.isFirstHandBoston,
-                    rematchLabel = if (uiState.isOnlineMatch) "NEW MATCH (SAME CREW)" else "REMATCH",
-                    isRematchEnabled = !uiState.isOnlineMatch || uiState.onlineRoom?.hostSeat == viewerSeat,
-                    onNextRound = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        viewModel.startNewRound()
-                    },
-                    onNewGame = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        viewModel.rematch()
-                    },
-                    onReturnToLobby = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        viewModel.openLobby()
-                    },
-                    onCleanExit = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        viewModel.prepareCleanExit()
-                        (context as? Activity)?.finishAndRemoveTask()
-                    }
-                )
-            }
+        if ((gs.phase == GamePhase.ROUND_ENDED || gs.phase == GamePhase.GAME_OVER) &&
+            (gs.roundSummary != null || gs.cutthroatRoundSummary != null)
+        ) {
+            ScoreSheetModal(
+                roundSummary = gs.roundSummary,
+                isGameOver = gs.phase == GamePhase.GAME_OVER,
+                winningTeam = gs.winningTeam,
+                playerNames = gs.playerNames,
+                targetWinningScore = gs.targetWinningScore,
+                isFirstHandBoston = gs.isFirstHandBoston,
+                isCutthroat = gs.isCutthroat,
+                cutthroatRoundSummary = gs.cutthroatRoundSummary,
+                winningPlayer = gs.winningPlayer,
+                cutthroatBagLimit = gs.cutthroatBagLimit,
+                rematchLabel = if (uiState.isOnlineMatch) "NEW MATCH (SAME CREW)" else "REMATCH",
+                isRematchEnabled = !uiState.isOnlineMatch || uiState.onlineRoom?.hostSeat == viewerSeat,
+                onNextRound = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    viewModel.startNewRound()
+                },
+                onNewGame = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    viewModel.rematch()
+                },
+                onReturnToLobby = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    viewModel.openLobby()
+                },
+                onCleanExit = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    viewModel.prepareCleanExit()
+                    (context as? Activity)?.finishAndRemoveTask()
+                }
+            )
         }
 
         // 6. Game Mode & Difficulty Settings Dialog
         if (showSettingsDialog) {
             GameSettingsDialog(
                 currentMode = gs.gameMode,
+                currentJokerMode = gs.jokerMode,
+                cutthroatBagLimit = gs.cutthroatBagLimit,
                 currentDifficulty = gs.aiDifficulty,
                 targetWinningScore = gs.targetWinningScore,
                 matchPlayMode = gs.matchPlayMode,
@@ -476,6 +508,12 @@ fun SpadesTableScreen(
                 isMuted = uiState.isMuted,
                 onModeSelected = { mode ->
                     viewModel.setGameMode(mode)
+                },
+                onJokerModeSelected = { jm ->
+                    viewModel.setJokerMode(jm)
+                },
+                onCutthroatBagLimitSelected = { limit ->
+                    viewModel.setCutthroatBagLimit(limit)
                 },
                 onDifficultySelected = { diff ->
                     viewModel.setAiDifficulty(diff)
@@ -539,6 +577,12 @@ private fun TopScoreHeader(
     round: Int,
     targetWinningScore: Int,
     gameMode: GameMode,
+    jokerMode: JokerMode = JokerMode.NONE,
+    isCutthroat: Boolean = false,
+    cutthroatBagLimit: Int = 10,
+    playerScores: Map<PlayerPosition, Int> = emptyMap(),
+    playerNames: Map<PlayerPosition, String> = emptyMap(),
+    viewerSeat: PlayerPosition = PlayerPosition.SOUTH,
     nsScore: Int,
     nsBags: Int,
     nsBidSummary: String,
@@ -567,19 +611,32 @@ private fun TopScoreHeader(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // North / South (You) + 10-Segment Bag Meter
-            Column(horizontalAlignment = Alignment.Start) {
-                Text(text = "US (Top / Bottom)", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = GoldAccent)
-                if (isLandscape) {
-                    Text(text = "$nsScore pts • $nsBidSummary", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                } else {
-                    Text(text = "$nsScore pts", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    Text(text = nsBidSummary, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF80DEEA))
+            // Left Slot: Partnership US or Cutthroat Solo (Viewer & Top Seat scores)
+            if (isCutthroat) {
+                val topSeat = viewerSeat.partner
+                val youScore = playerScores[viewerSeat] ?: 0
+                val topScore = playerScores[topSeat] ?: 0
+                val youName = playerNames[viewerSeat] ?: "You"
+                val topName = playerNames[topSeat] ?: "Top"
+                Column(horizontalAlignment = Alignment.Start) {
+                    Text(text = "SOLO CUTTHROAT", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = GoldAccent)
+                    Text(text = "$youName: $youScore", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(text = "$topName: $topScore", fontSize = 9.5.sp, color = Color(0xFF80DEEA))
                 }
-                BagMeterView(bags = nsBags, label = "Bags")
+            } else {
+                Column(horizontalAlignment = Alignment.Start) {
+                    Text(text = "US (Top / Bottom)", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = GoldAccent)
+                    if (isLandscape) {
+                        Text(text = "$nsScore pts • $nsBidSummary", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    } else {
+                        Text(text = "$nsScore pts", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text(text = nsBidSummary, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF80DEEA))
+                    }
+                    BagMeterView(bags = nsBags, label = "Bags")
+                }
             }
 
-            // Center: Mode Badge, Round, Speed, Mute & Settings
+            // Center: Mode Badge, Joker Badge, Round, Speed, Mute & Settings
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -593,8 +650,13 @@ private fun TopScoreHeader(
                             .clickable { onOpenSettings() }
                             .padding(horizontal = 4.dp, vertical = 1.dp)
                     ) {
+                        val jokerTag = when (jokerMode) {
+                            JokerMode.NONE -> ""
+                            JokerMode.TWO_JOKERS -> " • 2J"
+                            JokerMode.THREE_JOKERS_DEUCE -> " • 3J"
+                        }
                         Text(
-                            text = gameMode.displayName.uppercase(),
+                            text = "${gameMode.displayName.uppercase()}$jokerTag",
                             fontSize = 8.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
@@ -669,16 +731,30 @@ private fun TopScoreHeader(
                 }
             }
 
-            // East / West (Them) + 10-Segment Bag Meter
-            Column(horizontalAlignment = Alignment.End) {
-                Text(text = "THEM (Left / Right)", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.LightGray)
-                if (isLandscape) {
-                    Text(text = "$ewScore pts • $ewBidSummary", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                } else {
-                    Text(text = "$ewScore pts", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    Text(text = ewBidSummary, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF80DEEA))
+            // Right Slot: Partnership THEM or Cutthroat Solo (Left & Right Seat scores)
+            if (isCutthroat) {
+                val leftSeat = viewerSeat.next
+                val rightSeat = viewerSeat.previous
+                val leftScore = playerScores[leftSeat] ?: 0
+                val rightScore = playerScores[rightSeat] ?: 0
+                val leftName = playerNames[leftSeat] ?: "Left"
+                val rightName = playerNames[rightSeat] ?: "Right"
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(text = "BAGS / $cutthroatBagLimit", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = Color.LightGray)
+                    Text(text = "$leftName: $leftScore", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(text = "$rightName: $rightScore", fontSize = 9.5.sp, color = Color(0xFF80DEEA))
                 }
-                BagMeterView(bags = ewBags, label = "Bags")
+            } else {
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(text = "THEM (Left / Right)", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.LightGray)
+                    if (isLandscape) {
+                        Text(text = "$ewScore pts • $ewBidSummary", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    } else {
+                        Text(text = "$ewScore pts", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text(text = ewBidSummary, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF80DEEA))
+                    }
+                    BagMeterView(bags = ewBags, label = "Bags")
+                }
             }
         }
     }

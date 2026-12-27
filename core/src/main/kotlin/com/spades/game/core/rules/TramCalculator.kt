@@ -21,6 +21,9 @@ object TramCalculator {
      */
     fun canClaimTram(state: SpadesGameState, claimingTeam: Team): Boolean {
         if (state.matchPlayMode.isMultiplayer) return false
+        if (state.gameMode.isCutthroat) {
+            return claimingTeam == Team.NORTH_SOUTH && hasGuaranteedRestForPlayer(state, PlayerPosition.SOUTH)
+        }
         return hasGuaranteedRest(state, claimingTeam)
     }
 
@@ -30,6 +33,10 @@ object TramCalculator {
      * multiplayer advisory notices.
      */
     fun hasGuaranteedRest(state: SpadesGameState, claimingTeam: Team): Boolean {
+        if (state.gameMode.isCutthroat) {
+            val claimant = claimingTeam.members.first()
+            return hasGuaranteedRestForPlayer(state, claimant)
+        }
         if (state.phase != GamePhase.PLAYING) return false
         if (!state.currentTrick.isEmpty) return false // Valid between tricks
 
@@ -43,21 +50,52 @@ object TramCalculator {
         if (remainingTricks <= 0) return false
         if (claimingHand.size != remainingTricks * 2) return false
 
-        val claimingSpades = claimingHand.filter { card: Card -> card.suit == Suit.SPADES }
-        val opposingSpades = opposingHand.filter { card: Card -> card.suit == Suit.SPADES }
+        return checkDominance(
+            claimingHand = claimingHand,
+            opposingHand = opposingHand,
+            remainingTricks = remainingTricks,
+            jokerMode = state.jokerMode
+        )
+    }
 
-        // Strategy 1: Spade Dominance / Run
-        // Claiming team holds at least as many Spades as remaining tricks,
-        // AND holds the undisputed top Spades capable of exhausting all opponent Spades.
+    fun hasGuaranteedRestForPlayer(state: SpadesGameState, claimingPlayer: PlayerPosition): Boolean {
+        if (state.phase != GamePhase.PLAYING) return false
+        if (!state.currentTrick.isEmpty) return false
+
+        val claimingHand = state.hands[claimingPlayer] ?: emptyList()
+        val opposingHand = PlayerPosition.entries
+            .filter { it != claimingPlayer }
+            .flatMap { pos -> state.hands[pos] ?: emptyList() }
+
+        val remainingTricks = claimingHand.size
+        if (remainingTricks <= 0 || opposingHand.isEmpty()) return false
+
+        return checkDominance(
+            claimingHand = claimingHand,
+            opposingHand = opposingHand,
+            remainingTricks = remainingTricks,
+            jokerMode = state.jokerMode
+        )
+    }
+
+    private fun checkDominance(
+        claimingHand: List<Card>,
+        opposingHand: List<Card>,
+        remainingTricks: Int,
+        jokerMode: com.spades.game.core.model.JokerMode
+    ): Boolean {
+        val claimingSpades = claimingHand.filter { card: Card -> card.isSpade }
+        val opposingSpades = opposingHand.filter { card: Card -> card.isSpade }
+
+        // Strategy 1: Spade Dominance / Run (respecting Big/Little Jokers & promoted 2♠)
         if (claimingSpades.size >= remainingTricks) {
             if (opposingSpades.isEmpty()) {
                 return true
             }
 
-            val allSpades = (claimingSpades + opposingSpades).sortedByDescending { it.rank.value }
+            val allSpades = (claimingSpades + opposingSpades).sortedByDescending { it.trumpStrength(jokerMode) }
             val numOpponentSpades = opposingSpades.size
 
-            // Claiming team must hold the top `numOpponentSpades` spades to guarantee stripping them
             val topSpadesHeldByClaiming = allSpades.take(numOpponentSpades).all { spade: Card ->
                 claimingSpades.contains(spade)
             }
@@ -68,9 +106,6 @@ object TramCalculator {
         }
 
         // Strategy 2: Absolute Boss Off-Suit Cards with Opponents Void in Spades
-        // Opponents have 0 Spades. In every non-trump suit where opponents hold cards,
-        // claiming team holds only cards strictly higher than opponents' highest card,
-        // or claiming team is void and has Spades to trump.
         if (opposingSpades.isEmpty()) {
             val nonTrumpSuits = listOf(Suit.HEARTS, Suit.DIAMONDS, Suit.CLUBS)
             val allSuitsDominated = nonTrumpSuits.all { suit: Suit ->

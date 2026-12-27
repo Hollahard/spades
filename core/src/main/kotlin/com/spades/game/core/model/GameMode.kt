@@ -16,5 +16,11 @@ enum class GameMode(val displayName: String, val description: String) {
     WHIZ(
         displayName = "Whiz",
         description = "Each player must bid either their count of Spades or Nil."
+    ),
+    CUTTHROAT(
+        displayName = "Cutthroat",
+        description = "Solo free-for-all (4 players). Everyone bids and scores individually—no teams!"
     );
+
+    val isCutthroat: Boolean get() = this == CUTTHROAT
 }

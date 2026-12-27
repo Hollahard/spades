@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.spades.game.core.model.Card
+import com.spades.game.core.model.JokerMode
+import com.spades.game.core.model.Rank
 import com.spades.game.core.model.sortedWithAlternatingColors
 import kotlin.math.roundToInt
 
@@ -32,14 +34,15 @@ fun PlayerHandView(
     isMyTurn: Boolean,
     onCardClicked: (Card) -> Unit,
     modifier: Modifier = Modifier,
+    jokerMode: JokerMode = JokerMode.NONE,
     isFaceUp: Boolean = true,
     cardWidth: Dp = 56.dp,
     cardHeight: Dp = 86.dp,
     onCardDragPlayed: ((Card) -> Unit)? = null
 ) {
     // Automatically sort human hand with alternating suit colors (Black / Red / Black / Red)
-    val displayCards = remember(cards) {
-        cards.sortedWithAlternatingColors()
+    val displayCards = remember(cards, jokerMode) {
+        cards.sortedWithAlternatingColors(jokerMode)
     }
 
     BoxWithConstraints(
@@ -87,6 +90,7 @@ fun PlayerHandView(
                         isFaceUp = isFaceUp,
                         isLegal = if (isMyTurn && isFaceUp) isLegal else true,
                         isSelected = isSelected,
+                        isDeucePromoted = jokerMode == JokerMode.THREE_JOKERS_DEUCE && card.isSpade && card.rank == Rank.TWO,
                         width = cardWidth,
                         height = cardHeight,
                         onClick = if (isFaceUp) ({ onCardClicked(card) }) else null,

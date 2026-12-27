@@ -18,6 +18,20 @@ data class TeamRoundScore(
     val newCumulativeBags: Int
 )
 
+data class PlayerRoundScore(
+    val player: PlayerPosition,
+    val contractBid: Int,
+    val tricksWon: Int,
+    val nilMade: Boolean?,
+    val nilBonusOrPenalty: Int,
+    val contractPoints: Int,
+    val bagPoints: Int,
+    val bagPenalty: Int,
+    val roundTotal: Int,
+    val newTotalScore: Int,
+    val newCumulativeBags: Int
+)
+
 object ScoreCalculator {
 
     const val WINNING_SCORE = 500
@@ -198,5 +212,114 @@ object ScoreCalculator {
             ew > ns -> Team.EAST_WEST
             else -> null // Tie at or above target score (play continues in standard rules)
         }
+    }
+
+    /**
+     * Computes individual Cutthroat Spades round scores across all 4 independent seats.
+     */
+    fun calculateCutthroatRoundScores(
+        bids: Map<PlayerPosition, Bid>,
+        tricksWon: Map<PlayerPosition, Int>,
+        currentPlayerScores: Map<PlayerPosition, Int>,
+        currentPlayerBags: Map<PlayerPosition, Int>,
+        bagPenaltyEnabled: Boolean = true,
+        bagPenaltyThreshold: Int = BAG_PENALTY_THRESHOLD
+    ): Map<PlayerPosition, PlayerRoundScore> {
+        val threshold = bagPenaltyThreshold.coerceAtLeast(1)
+        return PlayerPosition.entries.associateWith { pos ->
+            val bid = bids[pos] ?: Bid.Regular(1)
+            val won = tricksWon[pos] ?: 0
+            val currentScore = currentPlayerScores[pos] ?: 0
+            val currentBags = currentPlayerBags[pos] ?: 0
+
+            var contractBid = 0
+            var nilMade: Boolean? = null
+            var nilBonusOrPenalty = 0
+            var contractPoints = 0
+            var bagPoints = 0
+            var roundBags = 0
+
+            when (bid) {
+                is Bid.Nil -> {
+                    val made = won == 0
+                    nilMade = made
+                    nilBonusOrPenalty = if (made) NIL_BONUS_POINTS else -NIL_PENALTY_POINTS
+                    bagPoints = if (made) 0 else won
+                    roundBags = bagPoints
+                }
+                is Bid.BlindNil -> {
+                    val made = won == 0
+                    nilMade = made
+                    nilBonusOrPenalty = if (made) BLIND_NIL_BONUS_POINTS else -BLIND_NIL_PENALTY_POINTS
+                    bagPoints = if (made) 0 else won
+                    roundBags = bagPoints
+                }
+                is Bid.Regular -> {
+                    contractBid = bid.tricks
+                    if (contractBid == 13) {
+                        contractPoints = if (won == 13) MOON_SHOT_POINTS else -MOON_SHOT_POINTS
+                    } else if (won >= contractBid) {
+                        contractPoints = contractBid * 10
+                        roundBags = won - contractBid
+                        bagPoints = roundBags
+                    } else {
+                        contractPoints = -contractBid * 10
+                    }
+                }
+            }
+
+            val totalBagsAccumulated = currentBags + roundBags
+            val bagPenalty: Int
+            val newBags: Int
+            if (bagPenaltyEnabled && totalBagsAccumulated >= threshold) {
+                val penaltyOccurrences = totalBagsAccumulated / threshold
+                bagPenalty = -penaltyOccurrences * BAG_PENALTY_POINTS
+                newBags = totalBagsAccumulated % threshold
+            } else {
+                bagPenalty = 0
+                newBags = totalBagsAccumulated
+            }
+
+            val roundTotal = nilBonusOrPenalty + contractPoints + bagPoints + bagPenalty
+            PlayerRoundScore(
+                player = pos,
+                contractBid = contractBid,
+                tricksWon = won,
+                nilMade = nilMade,
+                nilBonusOrPenalty = nilBonusOrPenalty,
+                contractPoints = contractPoints,
+                bagPoints = bagPoints,
+                bagPenalty = bagPenalty,
+                roundTotal = roundTotal,
+                newTotalScore = currentScore + roundTotal,
+                newCumulativeBags = newBags
+            )
+        }
+    }
+
+    fun isCutthroatBlindNilAllowed(
+        playerScores: Map<PlayerPosition, Int>,
+        player: PlayerPosition,
+        roundNumber: Int = 2
+    ): Boolean {
+        if (roundNumber <= 1) return false
+        val myScore = playerScores[player] ?: 0
+        val leaderScore = playerScores.values.maxOrNull() ?: 0
+        return myScore <= 0 || (leaderScore - myScore) >= BLIND_NIL_DEFICIT_THRESHOLD
+    }
+
+    fun isCutthroatGameOver(
+        playerScores: Map<PlayerPosition, Int>,
+        winningScore: Int = WINNING_SCORE
+    ): Boolean = playerScores.values.any { it >= winningScore || it <= -winningScore }
+
+    fun getWinningPlayer(
+        playerScores: Map<PlayerPosition, Int>,
+        winningScore: Int = WINNING_SCORE
+    ): PlayerPosition? {
+        if (!isCutthroatGameOver(playerScores, winningScore)) return null
+        val topScore = playerScores.values.maxOrNull() ?: return null
+        val leaders = playerScores.entries.filter { it.value == topScore }
+        return if (leaders.size == 1) leaders.first().key else null
     }
 }

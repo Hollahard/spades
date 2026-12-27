@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.spades.game.core.ai.AiDifficulty
 import com.spades.game.core.model.GameMode
+import com.spades.game.core.model.JokerMode
 import com.spades.game.core.rules.ScoreCalculator
 import com.spades.game.core.state.MatchPlayMode
 import com.spades.game.ui.theme.EmeraldFeltDark
@@ -40,6 +41,8 @@ import com.spades.game.ui.theme.GoldAccent
 @Composable
 fun GameSettingsDialog(
     currentMode: GameMode,
+    currentJokerMode: JokerMode = JokerMode.NONE,
+    cutthroatBagLimit: Int = ScoreCalculator.BAG_PENALTY_THRESHOLD,
     currentDifficulty: AiDifficulty,
     targetWinningScore: Int = ScoreCalculator.WINNING_SCORE,
     matchPlayMode: MatchPlayMode = MatchPlayMode.SOLO_AI,
@@ -47,6 +50,8 @@ fun GameSettingsDialog(
     turnTimerDurationSeconds: Int = 15,
     isMuted: Boolean,
     onModeSelected: (GameMode) -> Unit,
+    onJokerModeSelected: (JokerMode) -> Unit = {},
+    onCutthroatBagLimitSelected: (Int) -> Unit = {},
     onDifficultySelected: (AiDifficulty) -> Unit,
     onTargetWinningScoreSelected: (Int) -> Unit = {},
     onToggleSoloTimer: (Boolean) -> Unit = {},
@@ -129,6 +134,86 @@ fun GameSettingsDialog(
                                 fontSize = 9.5.sp,
                                 color = if (isSelected) Color(0xFF222222) else Color.LightGray
                             )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                HorizontalDivider(color = Color(0x33FFFFFF))
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // 1b. Joker Deck Variant Selection
+                Text(
+                    text = "DECK & JOKERS",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.LightGray,
+                    modifier = Modifier.align(Alignment.Start)
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    JokerMode.entries.forEach { jm ->
+                        val isSelected = jm == currentJokerMode
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (isSelected) GoldAccent else Color(0x33FFFFFF))
+                                .clickable { onJokerModeSelected(jm) }
+                                .padding(vertical = 6.dp, horizontal = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = jm.shortLabel,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                fontSize = 10.sp,
+                                color = if (isSelected) Color.Black else Color.White
+                            )
+                        }
+                    }
+                }
+                Text(
+                    text = currentJokerMode.description,
+                    fontSize = 9.sp,
+                    color = Color.LightGray,
+                    modifier = Modifier.align(Alignment.Start).padding(top = 3.dp)
+                )
+
+                if (currentMode.isCutthroat) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "CUTTHROAT BAG PENALTY (-100)",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.LightGray,
+                        modifier = Modifier.align(Alignment.Start)
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(10, 5).forEach { limit ->
+                            val selected = limit == cutthroatBagLimit
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (selected) GoldAccent else Color(0x33FFFFFF))
+                                    .clickable { onCutthroatBagLimitSelected(limit) }
+                                    .padding(vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "$limit Bags",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) Color.Black else Color.White
+                                )
+                            }
                         }
                     }
                 }

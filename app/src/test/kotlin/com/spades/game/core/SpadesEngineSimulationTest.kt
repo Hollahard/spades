@@ -5,6 +5,7 @@ import com.spades.game.core.ai.AiPlayContext
 import com.spades.game.core.ai.SmartHeuristicAi
 import com.spades.game.core.model.Bid
 import com.spades.game.core.model.GameMode
+import com.spades.game.core.model.JokerMode
 import com.spades.game.core.model.PlayerPosition
 import com.spades.game.core.model.Team
 import com.spades.game.core.rules.LegalPlayValidator
@@ -21,12 +22,16 @@ class SpadesEngineSimulationTest {
         val ai = SmartHeuristicAi()
         val engine = SpadesEngine(ai = ai)
         var totalRoundsCompleted = 0
-        val modes = GameMode.entries // STANDARD, MIRROR, SUICIDE, WHIZ
+        val modes = GameMode.entries // STANDARD, MIRROR, SUICIDE, WHIZ, CUTTHROAT
         val roundsPerMode = 25
 
         for (mode in modes) {
             var modeRounds = 0
-            engine.startNewGame(gameMode = mode, aiDifficulty = AiDifficulty.HARD)
+            engine.startNewGame(
+                gameMode = mode,
+                aiDifficulty = AiDifficulty.HARD,
+                jokerMode = JokerMode.entries[mode.ordinal % JokerMode.entries.size]
+            )
 
             while (modeRounds < roundsPerMode) {
                 when (engine.state.phase) {
@@ -36,7 +41,13 @@ class SpadesEngineSimulationTest {
                     GamePhase.BIDDING -> {
                         val current = engine.state.currentTurn
                         val hand = engine.state.hands[current]!!
-                        val bid = ai.decideBid(hand, current, engine.state.bids, engine.state.gameMode)
+                        val bid = ai.decideBid(
+                            hand,
+                            current,
+                            engine.state.bids,
+                            engine.state.gameMode,
+                            jokerMode = engine.state.jokerMode
+                        )
                         engine.submitBid(current, bid)
                     }
                     GamePhase.PLAYING -> {
@@ -53,7 +64,8 @@ class SpadesEngineSimulationTest {
                             spadesBroken = engine.state.spadesBroken,
                             completedTricks = engine.state.completedTricks,
                             gameMode = engine.state.gameMode,
-                            difficulty = engine.state.aiDifficulty
+                            difficulty = engine.state.aiDifficulty,
+                            jokerMode = engine.state.jokerMode
                         )
                         val cardToPlay = ai.selectPlay(hand, engine.state.currentTrick, legal, context)
 
@@ -68,20 +80,25 @@ class SpadesEngineSimulationTest {
                         val totalTricksWon = engine.state.tricksWon.values.sum()
                         assertEquals("All 13 tricks must be accounted for", 13, totalTricksWon)
 
-                        // Start next round
+                        // Rotate joker variant across rounds and start next round
+                        engine.setJokerMode(JokerMode.entries[modeRounds % JokerMode.entries.size])
                         engine.startNewRound()
                     }
                     GamePhase.GAME_OVER -> {
                         modeRounds++
                         totalRoundsCompleted++
                         // Reset for next game simulation in this mode
-                        engine.startNewGame(gameMode = mode, aiDifficulty = AiDifficulty.HARD)
+                        engine.startNewGame(
+                            gameMode = mode,
+                            aiDifficulty = AiDifficulty.HARD,
+                            jokerMode = JokerMode.entries[modeRounds % JokerMode.entries.size]
+                        )
                     }
                 }
             }
         }
 
-        assertEquals(100, totalRoundsCompleted)
+        assertEquals(modes.size * roundsPerMode, totalRoundsCompleted)
     }
 
     @Test

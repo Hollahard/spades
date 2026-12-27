@@ -2,11 +2,13 @@ package com.spades.game.core
 
 import com.spades.game.core.model.Card
 import com.spades.game.core.model.Deck
+import com.spades.game.core.model.JokerMode
 import com.spades.game.core.model.PlayerPosition
 import com.spades.game.core.model.Rank
 import com.spades.game.core.model.Suit
 import com.spades.game.core.model.sortedWithAlternatingColors
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -21,7 +23,7 @@ class CardDeckTest {
         for (suit in Suit.entries) {
             val suitCards = deck.filter { it.suit == suit }
             assertEquals(13, suitCards.size)
-            assertEquals(Rank.entries.size, suitCards.map { it.rank }.toSet().size)
+            assertEquals(13, suitCards.map { it.rank }.toSet().size)
         }
     }
 
@@ -74,5 +76,39 @@ class CardDeckTest {
 
         val spadeRanks = sorted.filter { it.suit == Suit.SPADES }.map { it.rank.value }
         assertEquals(listOf(Rank.TWO.value, Rank.ACE.value), spadeRanks)
+    }
+
+    @Test
+    fun jokerDecks_swapTwoOfClubsAndHeartsForBigAndLittleJokers_keeping52Cards() {
+        listOf(JokerMode.TWO_JOKERS, JokerMode.THREE_JOKERS_DEUCE).forEach { jm ->
+            val deck = Deck.buildDeck(jm)
+            assertEquals(52, deck.size)
+            assertEquals(52, deck.toSet().size)
+            assertFalse(deck.contains(Card(Suit.CLUBS, Rank.TWO)))
+            assertFalse(deck.contains(Card(Suit.HEARTS, Rank.TWO)))
+            assertTrue(deck.contains(Card(Suit.SPADES, Rank.BIG_JOKER)))
+            assertTrue(deck.contains(Card(Suit.SPADES, Rank.LITTLE_JOKER)))
+            assertTrue(deck.contains(Card(Suit.SPADES, Rank.TWO)))
+
+            val hands = Deck().deal(jm)
+            assertEquals(13, hands[PlayerPosition.SOUTH]?.size)
+            assertEquals(52, hands.values.flatten().toSet().size)
+        }
+    }
+
+    @Test
+    fun sortedWithAlternatingColors_threeJokerDeuce_ordersSpadesThroughBigJoker() {
+        val spades = listOf(
+            Card(Suit.SPADES, Rank.BIG_JOKER),
+            Card(Suit.SPADES, Rank.TWO),
+            Card(Suit.SPADES, Rank.ACE),
+            Card(Suit.SPADES, Rank.LITTLE_JOKER),
+            Card(Suit.SPADES, Rank.KING)
+        )
+        val sorted = spades.sortedWithAlternatingColors(JokerMode.THREE_JOKERS_DEUCE)
+        assertEquals(
+            listOf(Rank.KING, Rank.ACE, Rank.TWO, Rank.LITTLE_JOKER, Rank.BIG_JOKER),
+            sorted.map { it.rank }
+        )
     }
 }

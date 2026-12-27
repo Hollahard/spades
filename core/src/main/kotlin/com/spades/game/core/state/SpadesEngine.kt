@@ -9,6 +9,7 @@ import com.spades.game.core.model.BotNameProvider
 import com.spades.game.core.model.Card
 import com.spades.game.core.model.Deck
 import com.spades.game.core.model.GameMode
+import com.spades.game.core.model.JokerMode
 import com.spades.game.core.model.PlayerPosition
 import com.spades.game.core.model.Team
 import com.spades.game.core.model.Trick
@@ -30,6 +31,17 @@ class SpadesEngine(
 
     fun setGameMode(mode: GameMode): SpadesGameState {
         state = state.copy(gameMode = mode)
+        return state
+    }
+
+    fun setJokerMode(jokerMode: JokerMode): SpadesGameState {
+        state = state.copy(jokerMode = jokerMode)
+        return state
+    }
+
+    fun setCutthroatBagLimit(bagLimit: Int): SpadesGameState {
+        val valid = if (bagLimit == 5) 5 else ScoreCalculator.BAG_PENALTY_THRESHOLD
+        state = state.copy(cutthroatBagLimit = valid)
         return state
     }
 
@@ -73,6 +85,8 @@ class SpadesEngine(
         }
         state = state.copy(
             gameMode = rules.gameMode,
+            jokerMode = rules.jokerMode,
+            cutthroatBagLimit = if (rules.cutthroatBagLimit == 5) 5 else ScoreCalculator.BAG_PENALTY_THRESHOLD,
             targetWinningScore = rules.targetWinningScore,
             allowNil = rules.allowNil,
             allowBlindNil = rules.allowBlindNil,
@@ -100,11 +114,14 @@ class SpadesEngine(
         aiDifficulty: AiDifficulty = state.aiDifficulty,
         humanName: String = "You",
         partnerModel: PartnerPlaystyleModel? = state.partnerModel,
-        random: Random = Random.Default
+        random: Random = Random.Default,
+        jokerMode: JokerMode = state.jokerMode
     ): SpadesGameState {
         val assignedNames = BotNameProvider.assignTableNames(humanName = humanName, random = random)
         state = SpadesGameState(
             gameMode = gameMode,
+            jokerMode = jokerMode,
+            cutthroatBagLimit = state.cutthroatBagLimit,
             aiDifficulty = aiDifficulty,
             targetWinningScore = state.targetWinningScore,
             matchPlayMode = state.matchPlayMode,
@@ -126,6 +143,8 @@ class SpadesEngine(
     fun rematch(): SpadesGameState {
         state = SpadesGameState(
             gameMode = state.gameMode,
+            jokerMode = state.jokerMode,
+            cutthroatBagLimit = state.cutthroatBagLimit,
             aiDifficulty = state.aiDifficulty,
             targetWinningScore = state.targetWinningScore,
             matchPlayMode = state.matchPlayMode,
@@ -143,7 +162,7 @@ class SpadesEngine(
 
     fun startNewRound(isNewGame: Boolean = false): SpadesGameState {
         val newDealer = if (isNewGame) PlayerPosition.WEST else state.dealer.next
-        val hands = deck.deal()
+        val hands = deck.deal(state.jokerMode)
         val firstToBid = newDealer.next
 
         state = state.copy(
@@ -159,6 +178,8 @@ class SpadesEngine(
             spadesBroken = false,
             roundSummary = null,
             winningTeam = null,
+            cutthroatRoundSummary = null,
+            winningPlayer = null,
             isFirstHandBoston = false
         )
         return state
@@ -179,7 +200,8 @@ class SpadesEngine(
                 teamScores = state.teamScores,
                 roundNumber = state.roundNumber,
                 allowNil = state.allowNil,
-                allowBlindNil = state.allowBlindNil
+                allowBlindNil = state.allowBlindNil,
+                playerScores = state.playerScores
             )
         ) {
             "Illegal bid $bid for player $player in ${state.gameMode.displayName} mode"
@@ -190,6 +212,7 @@ class SpadesEngine(
 
         val nextTurn = when {
             allBidsIn -> state.dealer.next // Player to dealer's left leads first trick
+            state.gameMode.isCutthroat -> player.next // Cutthroat bids strictly clockwise individually
             !newBids.containsKey(player.partner) -> player.partner // Partner bids next to complete the team's total bid
             else -> state.dealer.next.next // Starting team finished; switch to opposing team
         }
@@ -249,7 +272,7 @@ class SpadesEngine(
         updatedHands: Map<PlayerPosition, List<Card>>,
         breaksSpades: Boolean
     ): SpadesGameState {
-        val winningPlay = TrickResolver.resolveWinner(completedTrick)
+        val winningPlay = TrickResolver.resolveWinner(completedTrick, state.jokerMode)
         val winner = winningPlay.player
         val newTricksWon = state.tricksWon + (winner to (state.tricksWon[winner] ?: 0) + 1)
         val newCompleted = state.completedTricks + completedTrick
@@ -281,6 +304,40 @@ class SpadesEngine(
         newTricksWon: Map<PlayerPosition, Int>,
         breaksSpades: Boolean
     ): SpadesGameState {
+        if (state.gameMode.isCutthroat) {
+            val cutthroatScores = ScoreCalculator.calculateCutthroatRoundScores(
+                bids = state.bids,
+                tricksWon = newTricksWon,
+                currentPlayerScores = state.playerScores,
+                currentPlayerBags = state.playerBags,
+                bagPenaltyEnabled = state.bagPenaltyEnabled,
+                bagPenaltyThreshold = state.cutthroatBagLimit
+            )
+            val newPlayerScores = cutthroatScores.mapValues { it.value.newTotalScore }
+            val newPlayerBags = cutthroatScores.mapValues { it.value.newCumulativeBags }
+            val bostonPlayer = if (state.firstHandBostonEnabled && state.roundNumber == 1) {
+                PlayerPosition.entries.firstOrNull { (newTricksWon[it] ?: 0) == 13 }
+            } else {
+                null
+            }
+            val isOver = bostonPlayer != null || ScoreCalculator.isCutthroatGameOver(newPlayerScores, state.targetWinningScore)
+            val winningPlayer = bostonPlayer ?: ScoreCalculator.getWinningPlayer(newPlayerScores, state.targetWinningScore)
+
+            return state.copy(
+                phase = if (isOver) GamePhase.GAME_OVER else GamePhase.ROUND_ENDED,
+                hands = updatedHands,
+                currentTrick = currentTrickSnapshot,
+                completedTricks = newCompletedTricks,
+                tricksWon = newTricksWon,
+                spadesBroken = breaksSpades,
+                playerScores = newPlayerScores,
+                playerBags = newPlayerBags,
+                cutthroatRoundSummary = cutthroatScores,
+                winningPlayer = winningPlayer,
+                isFirstHandBoston = bostonPlayer != null
+            )
+        }
+
         val roundScores = ScoreCalculator.calculateRoundScores(
             bids = state.bids,
             tricksWon = newTricksWon,
@@ -343,12 +400,12 @@ class SpadesEngine(
 
         val hand = state.hands[current] ?: return false
 
-        // Adaptive player profile model powers North as South's partner and East/West as adaptive opponents
-        val adaptiveModelForSeat = state.partnerModel
+        // Adaptive player profile model powers North as South's partner and East/West as adaptive opponents (disabled in Cutthroat)
+        val adaptiveModelForSeat = if (state.gameMode.isCutthroat) null else state.partnerModel
 
         when (state.phase) {
             GamePhase.BIDDING -> {
-                val bid = ai.decideBid(hand, current, state.bids, state.gameMode, adaptiveModelForSeat)
+                val bid = ai.decideBid(hand, current, state.bids, state.gameMode, adaptiveModelForSeat, state.jokerMode)
                 submitBid(current, bid)
                 return true
             }
@@ -362,7 +419,8 @@ class SpadesEngine(
                     completedTricks = state.completedTricks,
                     gameMode = state.gameMode,
                     difficulty = state.aiDifficulty,
-                    partnerModel = adaptiveModelForSeat
+                    partnerModel = adaptiveModelForSeat,
+                    jokerMode = state.jokerMode
                 )
                 val cardToPlay = ai.selectPlay(hand, state.currentTrick, legalCards, context)
                 playCard(current, cardToPlay, autoResolveTrick = autoResolveTrick)
@@ -382,12 +440,17 @@ class SpadesEngine(
         val remainingTricks = state.hands[claimingTeam.members.first()]?.size ?: 0
         if (remainingTricks <= 0) return false
 
-        // Award remaining tricks to a non-Nil bidder on the claiming team to avoid falsely breaking a partner's Nil contract
-        val awardee = claimingTeam.members.firstOrNull { 
-            state.bids[it] !is Bid.Nil && state.bids[it] !is Bid.BlindNil 
-        } ?: claimingTeam.members.first()
         val newTricksWon = state.tricksWon.toMutableMap()
-        newTricksWon[awardee] = (newTricksWon[awardee] ?: 0) + remainingTricks
+        if (state.gameMode.isCutthroat) {
+            val claimant = claimingTeam.members.first()
+            newTricksWon[claimant] = (newTricksWon[claimant] ?: 0) + remainingTricks
+        } else {
+            // Award remaining tricks to a non-Nil bidder on the claiming team to avoid falsely breaking a partner's Nil contract
+            val awardee = claimingTeam.members.firstOrNull {
+                state.bids[it] !is Bid.Nil && state.bids[it] !is Bid.BlindNil
+            } ?: claimingTeam.members.first()
+            newTricksWon[awardee] = (newTricksWon[awardee] ?: 0) + remainingTricks
+        }
 
         val emptyHands = PlayerPosition.entries.associateWith { emptyList<Card>() }
 

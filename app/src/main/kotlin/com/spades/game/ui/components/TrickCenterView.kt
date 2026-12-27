@@ -23,7 +23,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.spades.game.core.model.JokerMode
 import com.spades.game.core.model.PlayerPosition
+import com.spades.game.core.model.Rank
 import com.spades.game.core.model.Trick
 import com.spades.game.core.rules.TrickResolver
 import com.spades.game.ui.theme.FeltAccent
@@ -40,7 +42,9 @@ fun TrickCenterView(
     trickWinner: PlayerPosition? = null,
     isSweeping: Boolean = false,
     playerNames: Map<PlayerPosition, String> = emptyMap(),
-    viewerSeat: PlayerPosition = PlayerPosition.SOUTH
+    viewerSeat: PlayerPosition = PlayerPosition.SOUTH,
+    jokerMode: JokerMode = JokerMode.NONE,
+    isCutthroat: Boolean = false
 ) {
     val cardMargin = (diameter * 0.04f).coerceAtLeast(4.dp)
     val leftSeat = viewerSeat.next
@@ -97,7 +101,7 @@ fun TrickCenterView(
                 }
                 when {
                     trickWinner == viewerSeat || winnerName.equals("You", ignoreCase = true) -> "★ You Take Trick!"
-                    trickWinner.team == viewerSeat.team -> "★ $winnerName Takes Trick!"
+                    !isCutthroat && trickWinner.team == viewerSeat.team -> "★ $winnerName Takes Trick!"
                     else -> "$winnerName Takes Trick"
                 }
             }
@@ -113,7 +117,7 @@ fun TrickCenterView(
             fontWeight = FontWeight.Bold
         )
 
-        val winningPlay = if (trick.isComplete) TrickResolver.resolveWinner(trick) else null
+        val winningPlay = if (trick.isComplete) TrickResolver.resolveWinner(trick, jokerMode) else null
 
         Box(
             modifier = Modifier
@@ -122,6 +126,7 @@ fun TrickCenterView(
                 .alpha(sweepAlpha)
         ) {
             val playsByPlayer = trick.plays.associateBy { it.player }
+            val isThreeJoker = jokerMode == JokerMode.THREE_JOKERS_DEUCE
 
             // Partner Play (Top)
             playsByPlayer[topSeat]?.let { play ->
@@ -129,6 +134,7 @@ fun TrickCenterView(
                     card = play.card,
                     isFaceUp = true,
                     isHighlighted = winningPlay?.player == topSeat,
+                    isDeucePromoted = isThreeJoker && play.card.isSpade && play.card.rank == Rank.TWO,
                     width = cardWidth,
                     height = cardHeight,
                     modifier = Modifier
@@ -143,6 +149,7 @@ fun TrickCenterView(
                     card = play.card,
                     isFaceUp = true,
                     isHighlighted = winningPlay?.player == viewerSeat,
+                    isDeucePromoted = isThreeJoker && play.card.isSpade && play.card.rank == Rank.TWO,
                     width = cardWidth,
                     height = cardHeight,
                     modifier = Modifier
@@ -157,6 +164,7 @@ fun TrickCenterView(
                     card = play.card,
                     isFaceUp = true,
                     isHighlighted = winningPlay?.player == leftSeat,
+                    isDeucePromoted = isThreeJoker && play.card.isSpade && play.card.rank == Rank.TWO,
                     width = cardWidth,
                     height = cardHeight,
                     modifier = Modifier
@@ -171,6 +179,7 @@ fun TrickCenterView(
                     card = play.card,
                     isFaceUp = true,
                     isHighlighted = winningPlay?.player == rightSeat,
+                    isDeucePromoted = isThreeJoker && play.card.isSpade && play.card.rank == Rank.TWO,
                     width = cardWidth,
                     height = cardHeight,
                     modifier = Modifier

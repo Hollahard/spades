@@ -363,7 +363,8 @@ class GameRoom(
                 teamScores = gs.teamScores,
                 roundNumber = gs.roundNumber,
                 allowNil = gs.allowNil,
-                allowBlindNil = gs.allowBlindNil
+                allowBlindNil = gs.allowBlindNil,
+                playerScores = gs.playerScores
             )
         ) {
             sendTo(socket, ServerWsMessage.ActionRejected("ILLEGAL_BID", "That bid is not legal under table rules."))
@@ -635,9 +636,10 @@ class GameRoom(
                                 teamScores = gs.teamScores,
                                 roundNumber = gs.roundNumber,
                                 allowNil = gs.allowNil,
-                                allowBlindNil = gs.allowBlindNil
+                                allowBlindNil = gs.allowBlindNil,
+                                playerScores = gs.playerScores
                             )
-                            val suggested = ai.decideBid(hand, seat, gs.bids, gs.gameMode)
+                            val suggested = ai.decideBid(hand, seat, gs.bids, gs.gameMode, jokerMode = gs.jokerMode)
                             val bid = if (suggested in legalBids) suggested else legalBids.first()
                             engine.submitBid(seat, bid)
                         } else {
@@ -649,7 +651,8 @@ class GameRoom(
                                 spadesBroken = gs.spadesBroken,
                                 completedTricks = gs.completedTricks,
                                 gameMode = gs.gameMode,
-                                difficulty = gs.aiDifficulty
+                                difficulty = gs.aiDifficulty,
+                                jokerMode = gs.jokerMode
                             )
                             val card = ai.selectPlay(hand, gs.currentTrick, legal, ctx)
                             engine.playCard(seat, card, autoResolveTrick = false)
@@ -693,9 +696,10 @@ class GameRoom(
                         teamScores = gs.teamScores,
                         roundNumber = gs.roundNumber,
                         allowNil = gs.allowNil,
-                        allowBlindNil = gs.allowBlindNil
+                        allowBlindNil = gs.allowBlindNil,
+                        playerScores = gs.playerScores
                     )
-                    val suggested = ai.decideBid(hand, expectedSeat, gs.bids, gs.gameMode)
+                    val suggested = ai.decideBid(hand, expectedSeat, gs.bids, gs.gameMode, jokerMode = gs.jokerMode)
                     val chosen = if (suggested in legalBids) suggested else legalBids.first()
                     engine.submitBid(expectedSeat, chosen)
                 } else if (gs.phase == GamePhase.PLAYING) {
@@ -708,7 +712,8 @@ class GameRoom(
                             spadesBroken = gs.spadesBroken,
                             completedTricks = gs.completedTricks,
                             gameMode = gs.gameMode,
-                            difficulty = gs.aiDifficulty
+                            difficulty = gs.aiDifficulty,
+                            jokerMode = gs.jokerMode
                         )
                         val card = ai.selectPlay(hand, gs.currentTrick, legal, ctx)
                         engine.playCard(expectedSeat, card, autoResolveTrick = false)

@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.spades.game.core.model.Card
+import com.spades.game.core.model.Rank
 import com.spades.game.core.model.Suit
 import com.spades.game.ui.theme.CardBack
 import com.spades.game.ui.theme.CardFace
@@ -41,6 +42,7 @@ fun PlayingCardView(
     isLegal: Boolean = true,
     isSelected: Boolean = false,
     isHighlighted: Boolean = false,
+    isDeucePromoted: Boolean = false,
     width: Dp = 68.dp,
     height: Dp = 96.dp,
     onClick: (() -> Unit)? = null
@@ -84,47 +86,117 @@ fun PlayingCardView(
                 val cornerSuitSize = (height.value * 0.13f).coerceIn(8.5f, 11f).sp
                 val innerPadding = (height.value * 0.04f).coerceIn(2f, 4f).dp
 
-                Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-                    // Top-left rank + suit
-                    Column(
-                        modifier = Modifier.align(Alignment.TopStart),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = card.rank.shortName,
-                            fontSize = cornerRankSize,
-                            fontWeight = FontWeight.Bold,
-                            color = suitColor,
-                            lineHeight = (cornerRankSize.value + 1f).sp
-                        )
-                        Text(
-                            text = card.suit.symbol,
-                            fontSize = cornerSuitSize,
-                            color = suitColor,
-                            lineHeight = cornerSuitSize
-                        )
+                if (card.isJoker) {
+                    val isBig = card.rank == Rank.BIG_JOKER
+                    val jokerAccent = if (isBig) Color(0xFFB71C1C) else Color(0xFF0D47A1)
+                    val cornerText = if (isBig) "BJ" else "LJ"
+                    val centerLabel = if (isBig) "BIG" else "LIL"
+
+                    Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                        Column(
+                            modifier = Modifier.align(Alignment.TopStart),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = cornerText,
+                                fontSize = (cornerRankSize.value * 0.9f).sp,
+                                fontWeight = FontWeight.Black,
+                                color = jokerAccent,
+                                lineHeight = cornerRankSize
+                            )
+                            Text(
+                                text = "★",
+                                fontSize = cornerSuitSize,
+                                color = jokerAccent,
+                                lineHeight = cornerSuitSize
+                            )
+                        }
+
+                        Column(
+                            modifier = Modifier.align(Alignment.Center),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "🃏",
+                                fontSize = (centerGlyphSize.value * 0.92f).sp,
+                                lineHeight = centerGlyphSize
+                            )
+                            Text(
+                                text = centerLabel,
+                                fontSize = (cornerSuitSize.value * 0.85f).sp,
+                                fontWeight = FontWeight.Black,
+                                color = jokerAccent
+                            )
+                        }
+
+                        Column(
+                            modifier = Modifier.align(Alignment.BottomEnd),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = cornerText,
+                                fontSize = (cornerRankSize.value * 0.9f).sp,
+                                fontWeight = FontWeight.Black,
+                                color = jokerAccent,
+                                lineHeight = cornerRankSize
+                            )
+                        }
                     }
+                } else {
+                    Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                        // Top-left rank + suit
+                        Column(
+                            modifier = Modifier.align(Alignment.TopStart),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = card.rank.shortName,
+                                fontSize = cornerRankSize,
+                                fontWeight = FontWeight.Bold,
+                                color = suitColor,
+                                lineHeight = (cornerRankSize.value + 1f).sp
+                            )
+                            Text(
+                                text = card.suit.symbol,
+                                fontSize = cornerSuitSize,
+                                color = suitColor,
+                                lineHeight = cornerSuitSize
+                            )
+                        }
 
-                    // Large Center Suit Glyph
-                    Text(
-                        text = card.suit.symbol,
-                        fontSize = centerGlyphSize,
-                        color = suitColor,
-                        modifier = Modifier.align(Alignment.Center)
-                    )
+                        // Large Center Suit Glyph (plus 3rd-Joker badge when 2♠ is promoted)
+                        Column(
+                            modifier = Modifier.align(Alignment.Center),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = card.suit.symbol,
+                                fontSize = centerGlyphSize,
+                                color = suitColor
+                            )
+                            if (isDeucePromoted) {
+                                Text(
+                                    text = "★JKR",
+                                    fontSize = (cornerSuitSize.value * 0.72f).sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = Color(0xFFB71C1C)
+                                )
+                            }
+                        }
 
-                    // Bottom-right rank
-                    Column(
-                        modifier = Modifier.align(Alignment.BottomEnd),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = card.rank.shortName,
-                            fontSize = cornerRankSize,
-                            fontWeight = FontWeight.Bold,
-                            color = suitColor,
-                            lineHeight = cornerRankSize
-                        )
+                        // Bottom-right rank
+                        Column(
+                            modifier = Modifier.align(Alignment.BottomEnd),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = card.rank.shortName,
+                                fontSize = cornerRankSize,
+                                fontWeight = FontWeight.Bold,
+                                color = suitColor,
+                                lineHeight = cornerRankSize
+                            )
+                        }
                     }
                 }
             }

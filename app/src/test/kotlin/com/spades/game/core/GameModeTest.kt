@@ -3,12 +3,17 @@ package com.spades.game.core
 import com.spades.game.core.model.Bid
 import com.spades.game.core.model.Card
 import com.spades.game.core.model.GameMode
+import com.spades.game.core.model.JokerMode
 import com.spades.game.core.model.PlayerPosition
 import com.spades.game.core.model.Rank
 import com.spades.game.core.model.Suit
 import com.spades.game.core.model.Team
 import com.spades.game.core.rules.BiddingRulesValidator
+import com.spades.game.core.rules.LegalPlayValidator
 import com.spades.game.core.rules.ScoreCalculator
+import com.spades.game.core.state.GamePhase
+import com.spades.game.core.state.SpadesEngine
+import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -191,5 +196,91 @@ class GameModeTest {
         // Leading by 50 points -> Not allowed
         val scoresLeading = mapOf(Team.NORTH_SOUTH to 350, Team.EAST_WEST to 300)
         assertFalse(ScoreCalculator.isBlindNilAllowed(scoresLeading, Team.NORTH_SOUTH, roundNumber = 2))
+    }
+
+    @Test
+    fun cutthroatScoring_computesIndividualBidsNilAndConfigurableBagPenalty() {
+        val bids = mapOf(
+            PlayerPosition.SOUTH to Bid.Regular(3),
+            PlayerPosition.WEST to Bid.Nil,
+            PlayerPosition.NORTH to Bid.Regular(4),
+            PlayerPosition.EAST to Bid.Regular(3)
+        )
+        val tricksWon = mapOf(
+            PlayerPosition.SOUTH to 5, // +30 + 2 bags = 32
+            PlayerPosition.WEST to 0,  // +100 Nil
+            PlayerPosition.NORTH to 3, // -40 set
+            PlayerPosition.EAST to 5   // +30 + 2 bags -> with 3 prior bags = 5 -> -100 under 5-bag limit
+        )
+        val scores = ScoreCalculator.calculateCutthroatRoundScores(
+            bids = bids,
+            tricksWon = tricksWon,
+            currentPlayerScores = mapOf(
+                PlayerPosition.SOUTH to 100,
+                PlayerPosition.WEST to 0,
+                PlayerPosition.NORTH to 80,
+                PlayerPosition.EAST to 120
+            ),
+            currentPlayerBags = mapOf(
+                PlayerPosition.SOUTH to 1,
+                PlayerPosition.WEST to 0,
+                PlayerPosition.NORTH to 2,
+                PlayerPosition.EAST to 3
+            ),
+            bagPenaltyEnabled = true,
+            bagPenaltyThreshold = 5
+        )
+
+        assertEquals(132, scores[PlayerPosition.SOUTH]?.newTotalScore)
+        assertEquals(3, scores[PlayerPosition.SOUTH]?.newCumulativeBags)
+        assertEquals(100, scores[PlayerPosition.WEST]?.newTotalScore)
+        assertEquals(40, scores[PlayerPosition.NORTH]?.newTotalScore)
+        assertEquals(-100, scores[PlayerPosition.EAST]?.bagPenalty)
+        assertEquals(52, scores[PlayerPosition.EAST]?.newTotalScore)
+        assertEquals(0, scores[PlayerPosition.EAST]?.newCumulativeBags)
+    }
+
+    @Test
+    fun cutthroatWithThreeJokers_completesFullRoundWithClockwiseBiddingAndBotPlay() {
+        val engine = SpadesEngine()
+        engine.setJokerMode(JokerMode.THREE_JOKERS_DEUCE)
+        engine.setCutthroatBagLimit(5)
+        engine.startNewGame(
+            gameMode = GameMode.CUTTHROAT,
+            jokerMode = JokerMode.THREE_JOKERS_DEUCE,
+            random = Random(42)
+        )
+
+        // Clockwise solo bidding starting left of dealer (WEST -> NORTH)
+        assertEquals(PlayerPosition.NORTH, engine.state.currentTurn)
+        engine.submitBid(PlayerPosition.NORTH, Bid.Regular(3))
+        assertEquals(PlayerPosition.EAST, engine.state.currentTurn)
+        engine.submitBid(PlayerPosition.EAST, Bid.Regular(3))
+        assertEquals(PlayerPosition.SOUTH, engine.state.currentTurn)
+        engine.submitBid(PlayerPosition.SOUTH, Bid.Regular(3))
+        assertEquals(PlayerPosition.WEST, engine.state.currentTurn)
+        engine.submitBid(PlayerPosition.WEST, Bid.Regular(3))
+
+        assertEquals(GamePhase.PLAYING, engine.state.phase)
+        assertEquals(PlayerPosition.NORTH, engine.state.currentTurn)
+
+        // Play all 13 tricks (legal card for South, AI for bots)
+        var guard = 0
+        while (engine.state.phase == GamePhase.PLAYING && guard++ < 100) {
+            if (engine.state.currentTurn == PlayerPosition.SOUTH) {
+                val legal = LegalPlayValidator.getLegalCards(
+                    engine.state.humanHand,
+                    engine.state.currentTrick,
+                    engine.state.spadesBroken
+                )
+                engine.playCard(PlayerPosition.SOUTH, legal.first(), autoResolveTrick = true)
+            } else {
+                engine.playBotTurn(autoResolveTrick = true)
+            }
+        }
+
+        assertTrue(engine.state.phase == GamePhase.ROUND_ENDED || engine.state.phase == GamePhase.GAME_OVER)
+        assertEquals(13, engine.state.tricksWon.values.sum())
+        assertTrue(engine.state.cutthroatRoundSummary?.size == 4)
     }
 }

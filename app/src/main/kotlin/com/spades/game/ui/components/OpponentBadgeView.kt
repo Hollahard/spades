@@ -31,10 +31,14 @@ fun PlayerBadgeView(
     modifier: Modifier = Modifier,
     isCompact: Boolean = false,
     playerName: String = position.displayName,
-    viewerSeat: PlayerPosition = PlayerPosition.SOUTH
+    viewerSeat: PlayerPosition = PlayerPosition.SOUTH,
+    isCutthroat: Boolean = false,
+    cutthroatScore: Int? = null,
+    cutthroatBags: Int? = null
 ) {
     val borderColor = when {
         isTurn -> TurnHighlight
+        isCutthroat -> if (position == viewerSeat) GoldAccent.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.25f)
         position.team == viewerSeat.team -> GoldAccent.copy(alpha = 0.6f)
         else -> Color.White.copy(alpha = 0.25f)
     }
@@ -90,7 +94,17 @@ fun PlayerBadgeView(
                 color = Color(0xFF81C784)
             )
 
-            if (!position.isHuman) {
+            if (isCutthroat && cutthroatScore != null) {
+                val bagsSuffix = cutthroatBags?.let { " • ${it}b" } ?: ""
+                Text(
+                    text = "${cutthroatScore}pt$bagsSuffix",
+                    fontSize = statFontSize,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF80DEEA)
+                )
+            }
+
+            if (position != viewerSeat) {
                 Text(
                     text = "🂠 $cardCount",
                     fontSize = statFontSize,

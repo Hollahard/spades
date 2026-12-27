@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.spades.game.core.ai.AiDifficulty
 import com.spades.game.core.model.GameMode
+import com.spades.game.core.model.JokerMode
 import com.spades.game.core.model.PlayerPosition
 import com.spades.game.core.network.DisconnectPolicy
 import com.spades.game.core.network.RoomHouseRules
@@ -74,6 +75,8 @@ fun LobbyScreen(
     activeSession: ActiveSession,
     savedProfiles: List<PlayerProfile>,
     initialMode: GameMode,
+    initialJokerMode: JokerMode = JokerMode.NONE,
+    cutthroatBagLimit: Int = ScoreCalculator.BAG_PENALTY_THRESHOLD,
     initialDifficulty: AiDifficulty,
     targetWinningScore: Int = ScoreCalculator.WINNING_SCORE,
     matchPlayMode: MatchPlayMode = MatchPlayMode.SOLO_AI,
@@ -109,6 +112,8 @@ fun LobbyScreen(
     onLeaveOnlineRoom: () -> Unit = {},
     onClearPendingInvite: () -> Unit = {},
     onClearOnlineError: () -> Unit = {},
+    onJokerModeSelected: (JokerMode) -> Unit = {},
+    onCutthroatBagLimitSelected: (Int) -> Unit = {},
     onTargetWinningScoreSelected: (Int) -> Unit = {},
     onToggleSoloTimer: (Boolean) -> Unit = {},
     onTimerDurationSelected: (Int) -> Unit = {},
@@ -122,6 +127,7 @@ fun LobbyScreen(
         )
     }
     var selectedMode by remember { mutableStateOf(initialMode) }
+    var selectedJokerMode by remember(initialJokerMode) { mutableStateOf(initialJokerMode) }
     var selectedDifficulty by remember { mutableStateOf(initialDifficulty) }
 
     // Guest input state
@@ -268,8 +274,15 @@ fun LobbyScreen(
                             color = GoldAccent
                         )
                         Spacer(modifier = Modifier.height(3.dp))
+                        val scoreLabel = if (gs.isCutthroat) {
+                            val you = gs.playerScores[PlayerPosition.SOUTH] ?: 0
+                            val top = gs.playerScores.values.maxOrNull() ?: 0
+                            "Cutthroat • You $you pts (Leader $top pts)"
+                        } else {
+                            "US $ns pts vs THEM $ew pts"
+                        }
                         Text(
-                            text = "Round ${gs.roundNumber} ($phaseLabel) • US $ns pts vs THEM $ew pts",
+                            text = "Round ${gs.roundNumber} ($phaseLabel) • $scoreLabel",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White
@@ -789,6 +802,8 @@ fun LobbyScreen(
                                         onCreateFriendsRoom(
                                             RoomHouseRules(
                                                 gameMode = selectedMode,
+                                                jokerMode = selectedJokerMode,
+                                                cutthroatBagLimit = cutthroatBagLimit,
                                                 targetWinningScore = targetWinningScore,
                                                 allowNil = allowNilRule,
                                                 allowBlindNil = allowBlindNilRule,
@@ -820,8 +835,11 @@ fun LobbyScreen(
                                         fontWeight = FontWeight.Black,
                                         color = GoldAccent
                                     )
+                                    val jokerStr = if (onlineRoom.houseRules.jokerMode != JokerMode.NONE) {
+                                        " • ${onlineRoom.houseRules.jokerMode.shortLabel}"
+                                    } else ""
                                     Text(
-                                        text = "${onlineRoom.houseRules.gameMode.displayName} • /${onlineRoom.houseRules.targetWinningScore} • 15s Timer",
+                                        text = "${onlineRoom.houseRules.gameMode.displayName}$jokerStr • /${onlineRoom.houseRules.targetWinningScore} • 15s Timer",
                                         fontSize = 10.sp,
                                         color = Color.LightGray
                                     )
@@ -844,7 +862,11 @@ fun LobbyScreen(
 
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "Tap an empty seat to pair with your partner (N/S vs E/W):",
+                                text = if (onlineRoom.houseRules.gameMode.isCutthroat) {
+                                    "Tap an empty seat (Solo Free-for-All — no teams):"
+                                } else {
+                                    "Tap an empty seat to pair with your partner (N/S vs E/W):"
+                                },
                                 fontSize = 10.5.sp,
                                 color = Color(0xFF80CBC4)
                             )
@@ -854,7 +876,11 @@ fun LobbyScreen(
                             listOf(PlayerPosition.NORTH, PlayerPosition.WEST, PlayerPosition.EAST, PlayerPosition.SOUTH).forEach { pos ->
                                 val seatInfo = onlineRoom.seats.first { it.seat == pos }
                                 val isYou = seatInfo.seat == mySeat
-                                val teamTag = if (pos.team == com.spades.game.core.model.Team.NORTH_SOUTH) "US Team" else "THEM Team"
+                                val teamTag = when {
+                                    onlineRoom.houseRules.gameMode.isCutthroat -> "Solo Seat"
+                                    pos.team == com.spades.game.core.model.Team.NORTH_SOUTH -> "US Team"
+                                    else -> "THEM Team"
+                                }
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1005,6 +1031,62 @@ fun LobbyScreen(
                                 selected = selected,
                                 onClick = { selectedMode = mode }
                             )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Text(
+                        text = "JOKER DECK",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.LightGray
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        JokerMode.entries.forEach { jm ->
+                            ChoicePill(
+                                label = jm.shortLabel,
+                                selected = jm == selectedJokerMode,
+                                onClick = {
+                                    selectedJokerMode = jm
+                                    onJokerModeSelected(jm)
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                    Text(
+                        text = selectedJokerMode.description,
+                        fontSize = 9.5.sp,
+                        color = Color.LightGray.copy(alpha = 0.85f),
+                        modifier = Modifier.padding(top = 3.dp)
+                    )
+
+                    if (selectedMode.isCutthroat) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "CUTTHROAT BAG LIMIT (-100 PENALTY)",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.LightGray
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(10, 5).forEach { limit ->
+                                ChoicePill(
+                                    label = "$limit Bags",
+                                    selected = limit == cutthroatBagLimit,
+                                    onClick = { onCutthroatBagLimitSelected(limit) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                         }
                     }
 

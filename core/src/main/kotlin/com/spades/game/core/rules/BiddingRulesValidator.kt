@@ -19,7 +19,8 @@ object BiddingRulesValidator {
         teamScores: Map<Team, Int> = emptyMap(),
         roundNumber: Int = 2,
         allowNil: Boolean = true,
-        allowBlindNil: Boolean = true
+        allowBlindNil: Boolean = true,
+        playerScores: Map<PlayerPosition, Int> = emptyMap()
     ): List<Bid> {
         val spadesCount = hand.count { it.isSpade }
 
@@ -30,6 +31,19 @@ object BiddingRulesValidator {
                     bids.add(Bid.Nil)
                 }
                 if (allowBlindNil && ScoreCalculator.isBlindNilAllowed(teamScores, player.team, roundNumber)) {
+                    bids.add(Bid.BlindNil)
+                }
+                for (i in 1..13) {
+                    bids.add(Bid.Regular(i))
+                }
+                bids
+            }
+            GameMode.CUTTHROAT -> {
+                val bids = mutableListOf<Bid>()
+                if (allowNil) {
+                    bids.add(Bid.Nil)
+                }
+                if (allowBlindNil && ScoreCalculator.isCutthroatBlindNilAllowed(playerScores, player, roundNumber)) {
                     bids.add(Bid.BlindNil)
                 }
                 for (i in 1..13) {
@@ -85,7 +99,8 @@ object BiddingRulesValidator {
         teamScores: Map<Team, Int> = emptyMap(),
         roundNumber: Int = 2,
         allowNil: Boolean = true,
-        allowBlindNil: Boolean = true
+        allowBlindNil: Boolean = true,
+        playerScores: Map<PlayerPosition, Int> = emptyMap()
     ): Boolean {
         return bid in getLegalBids(
             hand = hand,
@@ -95,7 +110,8 @@ object BiddingRulesValidator {
             teamScores = teamScores,
             roundNumber = roundNumber,
             allowNil = allowNil,
-            allowBlindNil = allowBlindNil
+            allowBlindNil = allowBlindNil,
+            playerScores = playerScores
         )
     }
 }

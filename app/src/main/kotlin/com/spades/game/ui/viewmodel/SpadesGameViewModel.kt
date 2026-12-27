@@ -10,6 +10,7 @@ import com.spades.game.core.ai.SpadesAi
 import com.spades.game.core.model.Bid
 import com.spades.game.core.model.Card
 import com.spades.game.core.model.GameMode
+import com.spades.game.core.model.JokerMode
 import com.spades.game.core.model.PlayerPosition
 import com.spades.game.core.model.Rank
 import com.spades.game.core.model.Team
@@ -533,9 +534,13 @@ class SpadesGameViewModel(
             emptyList()
         }
 
-        val blindNilEligible = gs.gameMode == GameMode.STANDARD &&
+        val blindNilEligible = (gs.gameMode == GameMode.STANDARD || gs.gameMode == GameMode.CUTTHROAT) &&
             gs.allowBlindNil &&
-            ScoreCalculator.isBlindNilAllowed(gs.teamScores, mySeat.team, gs.roundNumber)
+            if (gs.isCutthroat) {
+                ScoreCalculator.isCutthroatBlindNilAllowed(gs.playerScores, mySeat, gs.roundNumber)
+            } else {
+                ScoreCalculator.isBlindNilAllowed(gs.teamScores, mySeat.team, gs.roundNumber)
+            }
         val myAlreadyBid = gs.bids.containsKey(mySeat)
         val hasRevealed = if (!myAlreadyBid && gs.phase == GamePhase.BIDDING) {
             _uiState.value.hasRevealedHandForBidding
@@ -554,7 +559,8 @@ class SpadesGameViewModel(
                 teamScores = gs.teamScores,
                 roundNumber = gs.roundNumber,
                 allowNil = gs.allowNil,
-                allowBlindNil = gs.allowBlindNil
+                allowBlindNil = gs.allowBlindNil,
+                playerScores = gs.playerScores
             )
             if (isBlindNilAvail) baseLegal else baseLegal.filterNot { it is Bid.BlindNil }
         } else {
@@ -562,13 +568,13 @@ class SpadesGameViewModel(
         }
 
         val suggested = if (gs.phase == GamePhase.BIDDING && isHuman) {
-            val bid = ai.decideBid(myHand, mySeat, gs.bids, gs.gameMode)
+            val bid = ai.decideBid(myHand, mySeat, gs.bids, gs.gameMode, jokerMode = gs.jokerMode)
             if (bid is Bid.Regular) bid.tricks else 0
         } else {
             1
         }
 
-        val trickWinner = if (isTrickComplete) TrickResolver.resolveWinner(gs.currentTrick).player else null
+        val trickWinner = if (isTrickComplete) TrickResolver.resolveWinner(gs.currentTrick, gs.jokerMode).player else null
         val wasHuman = _uiState.value.isHumanTurn
         if (!wasHuman && isHuman) {
             soundManager?.playYourTurn()
@@ -935,6 +941,16 @@ class SpadesGameViewModel(
         syncState()
     }
 
+    fun setJokerMode(jokerMode: JokerMode) {
+        engine.setJokerMode(jokerMode)
+        syncState()
+    }
+
+    fun setCutthroatBagLimit(bagLimit: Int) {
+        engine.setCutthroatBagLimit(bagLimit)
+        syncState()
+    }
+
     fun setAiDifficulty(difficulty: AiDifficulty) {
         engine.setAiDifficulty(difficulty)
         syncState()
@@ -1136,43 +1152,59 @@ class SpadesGameViewModel(
                 }
             }
             val nsSummary = gs.roundSummary?.get(Team.NORTH_SOUTH)
+            val southCutthroatSummary = gs.cutthroatRoundSummary?.get(PlayerPosition.SOUTH)
             if (nsSummary != null) {
                 if (nsSummary.contractBid == 13 && nsSummary.contractPoints > 0) {
                     matchMoonShots++
                 }
                 matchBagsAccumulated += nsSummary.bagPoints
+            } else if (southCutthroatSummary != null) {
+                if (southCutthroatSummary.contractBid == 13 && southCutthroatSummary.contractPoints > 0) {
+                    matchMoonShots++
+                }
+                matchBagsAccumulated += southCutthroatSummary.bagPoints
             }
 
-            // Update signed-in profile's adaptive AI model after every completed round
-            val southLeads = gs.completedTricks.mapNotNull { trick ->
-                trick.plays.firstOrNull()?.takeIf { it.player == PlayerPosition.SOUTH }?.card
-            }
-            val aggressiveLeads = southLeads.count { it.isSpade || it.rank.value >= Rank.QUEEN.value }
-            val spadeLeads = southLeads.count { it.isSpade }
-            val updatedProfile = profileRepository.updatePartnerModel(
-                PartnerRoundObservation(
-                    regularBid = (southBid as? Bid.Regular)?.tricks,
-                    tricksWon = southTricks,
-                    bidNil = isNilBid,
-                    nilFailed = isNilBid && southTricks > 0,
-                    totalLeads = southLeads.size,
-                    aggressiveLeads = aggressiveLeads,
-                    spadeLeads = spadeLeads
+            // Update signed-in profile's adaptive AI model after every completed round (partnership modes)
+            if (!gs.isCutthroat) {
+                val southLeads = gs.completedTricks.mapNotNull { trick ->
+                    trick.plays.firstOrNull()?.takeIf { it.player == PlayerPosition.SOUTH }?.card
+                }
+                val aggressiveLeads = southLeads.count { it.isSpade || it.rank.value >= Rank.QUEEN.value }
+                val spadeLeads = southLeads.count { it.isSpade }
+                val updatedProfile = profileRepository.updatePartnerModel(
+                    PartnerRoundObservation(
+                        regularBid = (southBid as? Bid.Regular)?.tricks,
+                        tricksWon = southTricks,
+                        bidNil = isNilBid,
+                        nilFailed = isNilBid && southTricks > 0,
+                        totalLeads = southLeads.size,
+                        aggressiveLeads = aggressiveLeads,
+                        spadeLeads = spadeLeads
+                    )
                 )
-            )
-            if (updatedProfile != null) {
-                engine.setPartnerModel(updatedProfile.partnerModel)
+                if (updatedProfile != null) {
+                    engine.setPartnerModel(updatedProfile.partnerModel)
+                }
             }
         }
 
         if (gs.phase == GamePhase.GAME_OVER && !matchRecorded) {
             matchRecorded = true
-            val nsScore = gs.teamScores[Team.NORTH_SOUTH] ?: 0
-            val won = gs.winningTeam == Team.NORTH_SOUTH
+            val playerScore = if (gs.isCutthroat) {
+                gs.playerScores[PlayerPosition.SOUTH] ?: 0
+            } else {
+                gs.teamScores[Team.NORTH_SOUTH] ?: 0
+            }
+            val won = if (gs.isCutthroat) {
+                gs.winningPlayer == PlayerPosition.SOUTH
+            } else {
+                gs.winningTeam == Team.NORTH_SOUTH
+            }
             profileRepository.recordMatchResult(
                 MatchResultRecord(
                     won = won,
-                    teamScore = nsScore,
+                    teamScore = playerScore,
                     roundsPlayed = gs.roundNumber,
                     nilAttempted = matchNilAttempted,
                     nilMade = matchNilMade,
@@ -1198,8 +1230,12 @@ class SpadesGameViewModel(
             emptyList()
         }
 
-        val blindNilEligible = gs.gameMode == GameMode.STANDARD &&
-            ScoreCalculator.isBlindNilAllowed(gs.teamScores, Team.NORTH_SOUTH, gs.roundNumber)
+        val blindNilEligible = (gs.gameMode == GameMode.STANDARD || gs.gameMode == GameMode.CUTTHROAT) &&
+            if (gs.isCutthroat) {
+                ScoreCalculator.isCutthroatBlindNilAllowed(gs.playerScores, PlayerPosition.SOUTH, gs.roundNumber)
+            } else {
+                ScoreCalculator.isBlindNilAllowed(gs.teamScores, Team.NORTH_SOUTH, gs.roundNumber)
+            }
         val hasRevealed = _uiState.value.hasRevealedHandForBidding
         val isBlindNilAvail = blindNilEligible && !hasRevealed
         val southAlreadyBid = gs.bids.containsKey(PlayerPosition.SOUTH)
@@ -1207,12 +1243,13 @@ class SpadesGameViewModel(
 
         val legalBids = if (gs.phase == GamePhase.BIDDING && isHuman) {
             val baseLegal = BiddingRulesValidator.getLegalBids(
-                hand,
-                PlayerPosition.SOUTH,
-                gs.bids,
-                gs.gameMode,
-                gs.teamScores,
-                gs.roundNumber
+                hand = hand,
+                player = PlayerPosition.SOUTH,
+                existingBids = gs.bids,
+                gameMode = gs.gameMode,
+                teamScores = gs.teamScores,
+                roundNumber = gs.roundNumber,
+                playerScores = gs.playerScores
             )
             if (isBlindNilAvail) baseLegal else baseLegal.filterNot { it is Bid.BlindNil }
         } else {
@@ -1220,7 +1257,7 @@ class SpadesGameViewModel(
         }
 
         val suggested = if (gs.phase == GamePhase.BIDDING && isHuman) {
-            val bid = ai.decideBid(hand, PlayerPosition.SOUTH, gs.bids, gs.gameMode)
+            val bid = ai.decideBid(hand, PlayerPosition.SOUTH, gs.bids, gs.gameMode, jokerMode = gs.jokerMode)
             if (bid is Bid.Regular) bid.tricks else 0
         } else {
             1
@@ -1333,7 +1370,9 @@ class SpadesGameViewModel(
                     tricksWon = gs.tricksWon,
                     spadesBroken = gs.spadesBroken,
                     completedTricks = gs.completedTricks,
-                    difficulty = gs.aiDifficulty
+                    gameMode = gs.gameMode,
+                    difficulty = gs.aiDifficulty,
+                    jokerMode = gs.jokerMode
                 )
                 val autoCard = ai.selectPlay(gs.humanHand, gs.currentTrick, legal, context)
                 _uiState.update { it.copy(selectedCard = null) }
@@ -1384,7 +1423,7 @@ class SpadesGameViewModel(
         val completedTrick = engine.state.currentTrick
         if (!completedTrick.isComplete) return
 
-        val winningPlay = TrickResolver.resolveWinner(completedTrick)
+        val winningPlay = TrickResolver.resolveWinner(completedTrick, engine.state.jokerMode)
         val winner = winningPlay.player
         soundManager?.playTrickClear()
 

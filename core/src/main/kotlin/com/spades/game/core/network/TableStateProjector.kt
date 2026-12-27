@@ -33,6 +33,8 @@ object TableStateProjector {
 
         val rules = RoomHouseRules(
             gameMode = engineState.gameMode,
+            jokerMode = engineState.jokerMode,
+            cutthroatBagLimit = engineState.cutthroatBagLimit,
             targetWinningScore = engineState.targetWinningScore,
             allowNil = engineState.allowNil,
             allowBlindNil = engineState.allowBlindNil,
@@ -65,6 +67,10 @@ object TableStateProjector {
             cumulativeBags = engineState.cumulativeBags,
             roundSummary = engineState.roundSummary?.mapValues { (_, row) -> WireTeamRoundScore.from(row) },
             winningTeam = engineState.winningTeam,
+            playerScores = engineState.playerScores,
+            playerBags = engineState.playerBags,
+            cutthroatRoundSummary = engineState.cutthroatRoundSummary?.mapValues { (_, row) -> WirePlayerRoundScore.from(row) },
+            winningPlayer = engineState.winningPlayer,
             isFirstHandBoston = engineState.isFirstHandBoston,
             playerNames = engineState.playerNames,
             remainingTurnSeconds = remainingTurnSeconds,
@@ -85,6 +91,8 @@ object TableStateProjector {
         )
         return SpadesGameState(
             gameMode = sanitized.houseRules.gameMode,
+            jokerMode = sanitized.houseRules.jokerMode,
+            cutthroatBagLimit = sanitized.houseRules.cutthroatBagLimit,
             aiDifficulty = sanitized.aiDifficulty,
             targetWinningScore = sanitized.houseRules.targetWinningScore,
             matchPlayMode = MatchPlayMode.ONLINE_MULTIPLAYER,
@@ -109,6 +117,10 @@ object TableStateProjector {
             cumulativeBags = sanitized.cumulativeBags,
             roundSummary = sanitized.roundSummary?.mapValues { (_, row) -> row.toDomain() },
             winningTeam = sanitized.winningTeam,
+            playerScores = sanitized.playerScores.ifEmpty { PlayerPosition.entries.associateWith { 0 } },
+            playerBags = sanitized.playerBags.ifEmpty { PlayerPosition.entries.associateWith { 0 } },
+            cutthroatRoundSummary = sanitized.cutthroatRoundSummary?.mapValues { (_, row) -> row.toDomain() },
+            winningPlayer = sanitized.winningPlayer,
             isFirstHandBoston = sanitized.isFirstHandBoston,
             playerNames = sanitized.playerNames
         )

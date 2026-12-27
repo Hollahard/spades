@@ -1,6 +1,7 @@
 package com.spades.game.core
 
 import com.spades.game.core.model.Card
+import com.spades.game.core.model.JokerMode
 import com.spades.game.core.model.PlayerPosition
 import com.spades.game.core.model.Rank
 import com.spades.game.core.model.Suit
@@ -90,5 +91,41 @@ class TrickResolverTest {
         val winner = TrickResolver.resolveWinner(trick)
         assertEquals(PlayerPosition.SOUTH, winner.player)
         assertEquals(Card(Suit.SPADES, Rank.ACE), winner.card)
+    }
+
+    @Test
+    fun twoJokersMode_bigJokerBeatsLittleJokerAndAceOfSpades() {
+        val trick = Trick(trickNumber = 6)
+            .withPlay(PlayerPosition.WEST, Card(Suit.SPADES, Rank.ACE))
+            .withPlay(PlayerPosition.NORTH, Card(Suit.SPADES, Rank.LITTLE_JOKER))
+            .withPlay(PlayerPosition.EAST, Card(Suit.SPADES, Rank.BIG_JOKER))
+            .withPlay(PlayerPosition.SOUTH, Card(Suit.SPADES, Rank.TWO))
+
+        val winner = TrickResolver.resolveWinner(trick, JokerMode.TWO_JOKERS)
+        assertEquals(PlayerPosition.EAST, winner.player)
+        assertEquals(Card(Suit.SPADES, Rank.BIG_JOKER), winner.card)
+    }
+
+    @Test
+    fun threeJokersDeuceMode_twoOfSpadesBeatsAceOfSpadesAndLosesToLittleJoker() {
+        // Without Little/Big Joker present: 2♠ beats A♠ in THREE_JOKERS_DEUCE
+        val deuceVsAce = Trick(trickNumber = 7)
+            .withPlay(PlayerPosition.WEST, Card(Suit.SPADES, Rank.ACE))
+            .withPlay(PlayerPosition.NORTH, Card(Suit.SPADES, Rank.TWO))
+            .withPlay(PlayerPosition.EAST, Card(Suit.SPADES, Rank.KING))
+            .withPlay(PlayerPosition.SOUTH, Card(Suit.HEARTS, Rank.ACE))
+
+        assertEquals(PlayerPosition.NORTH, TrickResolver.resolveWinner(deuceVsAce, JokerMode.THREE_JOKERS_DEUCE).player)
+        // Whereas in TWO_JOKERS, A♠ still beats 2♠
+        assertEquals(PlayerPosition.WEST, TrickResolver.resolveWinner(deuceVsAce, JokerMode.TWO_JOKERS).player)
+
+        // With Little Joker present: Little Joker > 2♠ > A♠
+        val littleBeatsDeuce = Trick(trickNumber = 8)
+            .withPlay(PlayerPosition.WEST, Card(Suit.SPADES, Rank.ACE))
+            .withPlay(PlayerPosition.NORTH, Card(Suit.SPADES, Rank.TWO))
+            .withPlay(PlayerPosition.EAST, Card(Suit.SPADES, Rank.LITTLE_JOKER))
+            .withPlay(PlayerPosition.SOUTH, Card(Suit.SPADES, Rank.QUEEN))
+
+        assertEquals(PlayerPosition.EAST, TrickResolver.resolveWinner(littleBeatsDeuce, JokerMode.THREE_JOKERS_DEUCE).player)
     }
 }

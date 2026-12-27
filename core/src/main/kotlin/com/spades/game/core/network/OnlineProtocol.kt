@@ -4,6 +4,7 @@ import com.spades.game.core.ai.AiDifficulty
 import com.spades.game.core.model.Bid
 import com.spades.game.core.model.Card
 import com.spades.game.core.model.GameMode
+import com.spades.game.core.model.JokerMode
 import com.spades.game.core.model.PlayedCard
 import com.spades.game.core.model.PlayerPosition
 import com.spades.game.core.model.Rank
@@ -11,6 +12,8 @@ import com.spades.game.core.model.Suit
 import com.spades.game.core.model.Team
 import com.spades.game.core.model.Trick
 import com.spades.game.core.profile.AuthProvider
+import com.spades.game.core.rules.PlayerRoundScore
+import com.spades.game.core.rules.ScoreCalculator
 import com.spades.game.core.rules.TeamRoundScore
 import com.spades.game.core.state.GamePhase
 import kotlinx.serialization.SerialName
@@ -120,6 +123,51 @@ data class WireTeamRoundScore(
 }
 
 @Serializable
+data class WirePlayerRoundScore(
+    val player: PlayerPosition,
+    val contractBid: Int,
+    val tricksWon: Int,
+    val nilMade: Boolean?,
+    val nilBonusOrPenalty: Int,
+    val contractPoints: Int,
+    val bagPoints: Int,
+    val bagPenalty: Int,
+    val roundTotal: Int,
+    val newTotalScore: Int,
+    val newCumulativeBags: Int
+) {
+    fun toDomain(): PlayerRoundScore = PlayerRoundScore(
+        player = player,
+        contractBid = contractBid,
+        tricksWon = tricksWon,
+        nilMade = nilMade,
+        nilBonusOrPenalty = nilBonusOrPenalty,
+        contractPoints = contractPoints,
+        bagPoints = bagPoints,
+        bagPenalty = bagPenalty,
+        roundTotal = roundTotal,
+        newTotalScore = newTotalScore,
+        newCumulativeBags = newCumulativeBags
+    )
+
+    companion object {
+        fun from(row: PlayerRoundScore): WirePlayerRoundScore = WirePlayerRoundScore(
+            player = row.player,
+            contractBid = row.contractBid,
+            tricksWon = row.tricksWon,
+            nilMade = row.nilMade,
+            nilBonusOrPenalty = row.nilBonusOrPenalty,
+            contractPoints = row.contractPoints,
+            bagPoints = row.bagPoints,
+            bagPenalty = row.bagPenalty,
+            roundTotal = row.roundTotal,
+            newTotalScore = row.newTotalScore,
+            newCumulativeBags = row.newCumulativeBags
+        )
+    }
+}
+
+@Serializable
 enum class SeatMode {
     BOT_FILL,
     RESERVED_OPEN
@@ -135,6 +183,8 @@ enum class DisconnectPolicy(val displayName: String, val graceSeconds: Int) {
 @Serializable
 data class RoomHouseRules(
     val gameMode: GameMode = GameMode.STANDARD,
+    val jokerMode: JokerMode = JokerMode.NONE,
+    val cutthroatBagLimit: Int = ScoreCalculator.BAG_PENALTY_THRESHOLD,
     val targetWinningScore: Int = 500,
     val allowNil: Boolean = true,
     val allowBlindNil: Boolean = true,
@@ -172,6 +222,10 @@ data class SanitizedTableState(
     val cumulativeBags: Map<Team, Int>,
     val roundSummary: Map<Team, WireTeamRoundScore>? = null,
     val winningTeam: Team? = null,
+    val playerScores: Map<PlayerPosition, Int> = emptyMap(),
+    val playerBags: Map<PlayerPosition, Int> = emptyMap(),
+    val cutthroatRoundSummary: Map<PlayerPosition, WirePlayerRoundScore>? = null,
+    val winningPlayer: PlayerPosition? = null,
     val isFirstHandBoston: Boolean = false,
     val playerNames: Map<PlayerPosition, String>,
     val remainingTurnSeconds: Int? = null,

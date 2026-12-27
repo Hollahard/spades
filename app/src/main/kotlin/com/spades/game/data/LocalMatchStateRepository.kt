@@ -6,6 +6,7 @@ import com.spades.game.core.ai.AiDifficulty
 import com.spades.game.core.model.Bid
 import com.spades.game.core.model.Card
 import com.spades.game.core.model.GameMode
+import com.spades.game.core.model.JokerMode
 import com.spades.game.core.model.PlayedCard
 import com.spades.game.core.model.PlayerPosition
 import com.spades.game.core.model.Rank
@@ -13,6 +14,7 @@ import com.spades.game.core.model.Suit
 import com.spades.game.core.model.Team
 import com.spades.game.core.model.Trick
 import com.spades.game.core.profile.ActiveSession
+import com.spades.game.core.rules.PlayerRoundScore
 import com.spades.game.core.rules.ScoreCalculator
 import com.spades.game.core.rules.TeamRoundScore
 import com.spades.game.core.state.GamePhase
@@ -73,6 +75,8 @@ class LocalMatchStateRepository(context: Context) : MatchStateRepository {
         val gs = s.gameState
         val gsObj = JSONObject().apply {
             put("gameMode", gs.gameMode.name)
+            put("jokerMode", gs.jokerMode.name)
+            put("cutthroatBagLimit", gs.cutthroatBagLimit)
             put("aiDifficulty", gs.aiDifficulty.name)
             put("targetWinningScore", gs.targetWinningScore)
             put("matchPlayMode", gs.matchPlayMode.name)
@@ -85,6 +89,7 @@ class LocalMatchStateRepository(context: Context) : MatchStateRepository {
             put("spadesBroken", gs.spadesBroken)
             put("isFirstHandBoston", gs.isFirstHandBoston)
             gs.winningTeam?.let { put("winningTeam", it.name) }
+            gs.winningPlayer?.let { put("winningPlayer", it.name) }
 
             put("hands", JSONObject().apply {
                 gs.hands.forEach { (pos, cards) ->
@@ -118,6 +123,14 @@ class LocalMatchStateRepository(context: Context) : MatchStateRepository {
                 gs.cumulativeBags.forEach { (team, bags) -> put(team.name, bags) }
             })
 
+            put("playerScores", JSONObject().apply {
+                gs.playerScores.forEach { (pos, score) -> put(pos.name, score) }
+            })
+
+            put("playerBags", JSONObject().apply {
+                gs.playerBags.forEach { (pos, bags) -> put(pos.name, bags) }
+            })
+
             put("playerNames", JSONObject().apply {
                 gs.playerNames.forEach { (pos, name) -> put(pos.name, name) }
             })
@@ -126,6 +139,14 @@ class LocalMatchStateRepository(context: Context) : MatchStateRepository {
                 put("roundSummary", JSONObject().apply {
                     summary.forEach { (team, row) ->
                         put(team.name, serializeRoundScore(row))
+                    }
+                })
+            }
+
+            gs.cutthroatRoundSummary?.let { summary ->
+                put("cutthroatRoundSummary", JSONObject().apply {
+                    summary.forEach { (pos, row) ->
+                        put(pos.name, serializeCutthroatRoundScore(row))
                     }
                 })
             }
@@ -202,9 +223,29 @@ class LocalMatchStateRepository(context: Context) : MatchStateRepository {
         val winningTeam = gsObj.optString("winningTeam", "").takeIf { it.isNotBlank() }?.let {
             runCatching { Team.valueOf(it) }.getOrNull()
         }
+        val winningPlayer = gsObj.optString("winningPlayer", "").takeIf { it.isNotBlank() }?.let {
+            runCatching { PlayerPosition.valueOf(it) }.getOrNull()
+        }
+
+        val pScoresObj = gsObj.optJSONObject("playerScores") ?: JSONObject()
+        val playerScores = PlayerPosition.entries.associateWith { pos ->
+            pScoresObj.optInt(pos.name, 0)
+        }
+        val pBagsObj = gsObj.optJSONObject("playerBags") ?: JSONObject()
+        val playerBags = PlayerPosition.entries.associateWith { pos ->
+            pBagsObj.optInt(pos.name, 0)
+        }
+        val cSummaryObj = gsObj.optJSONObject("cutthroatRoundSummary")
+        val cutthroatRoundSummary = cSummaryObj?.let { sObj ->
+            PlayerPosition.entries.mapNotNull { pos ->
+                sObj.optJSONObject(pos.name)?.let { pos to deserializeCutthroatRoundScore(pos, it) }
+            }.toMap().takeIf { it.isNotEmpty() }
+        }
 
         val gs = SpadesGameState(
             gameMode = GameMode.valueOf(gsObj.optString("gameMode", GameMode.STANDARD.name)),
+            jokerMode = runCatching { JokerMode.valueOf(gsObj.optString("jokerMode", JokerMode.NONE.name)) }.getOrDefault(JokerMode.NONE),
+            cutthroatBagLimit = gsObj.optInt("cutthroatBagLimit", ScoreCalculator.BAG_PENALTY_THRESHOLD),
             aiDifficulty = AiDifficulty.valueOf(gsObj.optString("aiDifficulty", AiDifficulty.HARD.name)),
             targetWinningScore = gsObj.optInt("targetWinningScore", ScoreCalculator.WINNING_SCORE),
             matchPlayMode = MatchPlayMode.valueOf(gsObj.optString("matchPlayMode", MatchPlayMode.SOLO_AI.name)),
@@ -224,6 +265,10 @@ class LocalMatchStateRepository(context: Context) : MatchStateRepository {
             cumulativeBags = cumulativeBags,
             roundSummary = roundSummary,
             winningTeam = winningTeam,
+            playerScores = playerScores,
+            playerBags = playerBags,
+            cutthroatRoundSummary = cutthroatRoundSummary,
+            winningPlayer = winningPlayer,
             isFirstHandBoston = gsObj.optBoolean("isFirstHandBoston", false),
             playerNames = playerNames
         )
@@ -311,6 +356,36 @@ class LocalMatchStateRepository(context: Context) : MatchStateRepository {
             team = team,
             contractBid = obj.getInt("contractBid"),
             regularTricksWon = obj.getInt("regularTricksWon"),
+            nilMade = nilMade,
+            nilBonusOrPenalty = obj.getInt("nilBonusOrPenalty"),
+            contractPoints = obj.getInt("contractPoints"),
+            bagPoints = obj.getInt("bagPoints"),
+            bagPenalty = obj.getInt("bagPenalty"),
+            roundTotal = obj.getInt("roundTotal"),
+            newTotalScore = obj.getInt("newTotalScore"),
+            newCumulativeBags = obj.getInt("newCumulativeBags")
+        )
+    }
+
+    private fun serializeCutthroatRoundScore(r: PlayerRoundScore): JSONObject = JSONObject().apply {
+        put("contractBid", r.contractBid)
+        put("tricksWon", r.tricksWon)
+        if (r.nilMade != null) put("nilMade", r.nilMade) else put("nilMade", JSONObject.NULL)
+        put("nilBonusOrPenalty", r.nilBonusOrPenalty)
+        put("contractPoints", r.contractPoints)
+        put("bagPoints", r.bagPoints)
+        put("bagPenalty", r.bagPenalty)
+        put("roundTotal", r.roundTotal)
+        put("newTotalScore", r.newTotalScore)
+        put("newCumulativeBags", r.newCumulativeBags)
+    }
+
+    private fun deserializeCutthroatRoundScore(player: PlayerPosition, obj: JSONObject): PlayerRoundScore {
+        val nilMade = if (obj.isNull("nilMade")) null else obj.getBoolean("nilMade")
+        return PlayerRoundScore(
+            player = player,
+            contractBid = obj.getInt("contractBid"),
+            tricksWon = obj.getInt("tricksWon"),
             nilMade = nilMade,
             nilBonusOrPenalty = obj.getInt("nilBonusOrPenalty"),
             contractPoints = obj.getInt("contractPoints"),

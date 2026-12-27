@@ -5,10 +5,12 @@ import com.spades.game.core.model.Bid
 import com.spades.game.core.model.BotNameProvider
 import com.spades.game.core.model.Card
 import com.spades.game.core.model.GameMode
+import com.spades.game.core.model.JokerMode
 import com.spades.game.core.model.PlayerPosition
 import com.spades.game.core.model.Team
 import com.spades.game.core.model.Trick
 import com.spades.game.core.profile.PartnerPlaystyleModel
+import com.spades.game.core.rules.PlayerRoundScore
 import com.spades.game.core.rules.ScoreCalculator
 import com.spades.game.core.rules.TeamRoundScore
 
@@ -30,6 +32,8 @@ enum class MatchPlayMode(val displayName: String) {
 
 data class SpadesGameState(
     val gameMode: GameMode = GameMode.STANDARD,
+    val jokerMode: JokerMode = JokerMode.NONE,
+    val cutthroatBagLimit: Int = ScoreCalculator.BAG_PENALTY_THRESHOLD,
     val aiDifficulty: AiDifficulty = AiDifficulty.HARD,
     val targetWinningScore: Int = ScoreCalculator.WINNING_SCORE,
     val matchPlayMode: MatchPlayMode = MatchPlayMode.SOLO_AI,
@@ -53,6 +57,10 @@ data class SpadesGameState(
     val cumulativeBags: Map<Team, Int> = mapOf(Team.NORTH_SOUTH to 0, Team.EAST_WEST to 0),
     val roundSummary: Map<Team, TeamRoundScore>? = null,
     val winningTeam: Team? = null,
+    val playerScores: Map<PlayerPosition, Int> = PlayerPosition.entries.associateWith { 0 },
+    val playerBags: Map<PlayerPosition, Int> = PlayerPosition.entries.associateWith { 0 },
+    val cutthroatRoundSummary: Map<PlayerPosition, PlayerRoundScore>? = null,
+    val winningPlayer: PlayerPosition? = null,
     val isFirstHandBoston: Boolean = false,
     val partnerModel: PartnerPlaystyleModel? = null,
     val hiddenHandCounts: Map<PlayerPosition, Int> = emptyMap(),
@@ -63,6 +71,7 @@ data class SpadesGameState(
         PlayerPosition.EAST to "Right"
     )
 ) {
+    val isCutthroat: Boolean get() = gameMode.isCutthroat
     val isBiddingComplete: Boolean get() = bids.size == 4
     val humanHand: List<Card> get() = hands[PlayerPosition.SOUTH] ?: emptyList()
     val isTurnTimerEffective: Boolean get() = matchPlayMode.isMultiplayer || turnTimerEnabledInSolo
