@@ -611,7 +611,7 @@ private fun TopScoreHeader(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 10.dp, vertical = if (isLandscape) 2.dp else 4.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xCC06231B)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xE60B1D3A)),
         shape = RoundedCornerShape(10.dp)
     ) {
         Row(
@@ -640,7 +640,7 @@ private fun TopScoreHeader(
                         Text(text = "$nsScore pts • $nsBidSummary", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     } else {
                         Text(text = "$nsScore pts", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        Text(text = nsBidSummary, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF80DEEA))
+                        Text(text = nsBidSummary, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF80DEEA))
                     }
                     BagMeterView(bags = nsBags, label = "Bags")
                 }
@@ -760,7 +760,7 @@ private fun TopScoreHeader(
                         Text(text = "$ewScore pts • $ewBidSummary", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     } else {
                         Text(text = "$ewScore pts", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        Text(text = ewBidSummary, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF80DEEA))
+                        Text(text = ewBidSummary, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF80DEEA))
                     }
                     BagMeterView(bags = ewBags, label = "Bags")
                 }
