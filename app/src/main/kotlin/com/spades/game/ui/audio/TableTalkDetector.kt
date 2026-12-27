@@ -23,7 +23,7 @@ enum class TableTalkCategory(val lines: List<String>) {
             "Not this time!",
             "Ha! And you just lost one!",
             "Not today!",
-            "How Bart Simpson say it?  'Eat my shorts!'",
+            "Eat my shorts!",
             "Yo, calm down, homie.",
             "I got you partner!"
         )

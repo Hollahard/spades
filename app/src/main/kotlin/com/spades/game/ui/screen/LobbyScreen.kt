@@ -1,6 +1,7 @@
 package com.spades.game.ui.screen
 
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -49,6 +50,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.spades.game.core.ai.AiDifficulty
@@ -1328,6 +1330,31 @@ fun LobbyScreen(
                             }
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Privacy Policy",
+                            fontSize = 10.sp,
+                            color = Color(0xFF80CBC4),
+                            textDecoration = TextDecoration.Underline,
+                            modifier = Modifier
+                                .clickable {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(
+                                                Intent.ACTION_VIEW,
+                                                Uri.parse("https://hollahard-spades-server.onrender.com/privacy")
+                                            )
+                                        )
+                                    }
+                                }
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
                 }
             }
 
@@ -1361,13 +1388,18 @@ fun LobbyScreen(
                         .fillMaxWidth()
                         .height(50.dp)
                 ) {
-                    val ctaName = if (selectedTab == LobbyTab.GUEST) {
-                        guestNameInput.trim().ifBlank { "Guest" }
-                    } else {
-                        (activeSession as? ActiveSession.SignedIn)?.profile?.username ?: "Select Profile"
+                    val ctaText = when {
+                        selectedTab == LobbyTab.GUEST -> {
+                            val name = guestNameInput.trim().ifBlank { "Guest" }
+                            "DEAL CARDS AS ${name.uppercase()}"
+                        }
+                        activeSession is ActiveSession.SignedIn -> {
+                            "DEAL CARDS AS ${activeSession.profile.username.uppercase()}"
+                        }
+                        else -> "SELECT A PROFILE TO PLAY"
                     }
                     Text(
-                        text = "DEAL CARDS AS ${ctaName.uppercase()}",
+                        text = ctaText,
                         color = Color(0xFF111111),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Black

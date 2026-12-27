@@ -1,5 +1,7 @@
 package com.spades.game.ui.components
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,7 +28,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -506,6 +510,28 @@ fun GameSettingsDialog(
                 ) {
                     Text(text = "DONE", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                val context = LocalContext.current
+                Text(
+                    text = "Privacy Policy",
+                    fontSize = 10.5.sp,
+                    color = Color(0xFF80CBC4),
+                    textDecoration = TextDecoration.Underline,
+                    modifier = Modifier
+                        .clickable {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(
+                                        Intent.ACTION_VIEW,
+                                        Uri.parse("https://hollahard-spades-server.onrender.com/privacy")
+                                    )
+                                )
+                            }
+                        }
+                        .padding(vertical = 2.dp)
+                )
             }
         }
     }
