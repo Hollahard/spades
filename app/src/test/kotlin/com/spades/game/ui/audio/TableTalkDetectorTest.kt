@@ -105,7 +105,7 @@ class TableTalkDetectorTest {
     @Test
     fun `all requested quote lists match exact counts and wording`() {
         assertEquals(5, TableTalkCategory.FIRST_SPADE_CUT.lines.size)
-        assertEquals(7, TableTalkCategory.OVER_CUT_SPADE.lines.size)
+        assertEquals(6, TableTalkCategory.OVER_CUT_SPADE.lines.size)
         assertEquals(4, TableTalkCategory.BEAT_AN_ACE.lines.size)
     }
 }

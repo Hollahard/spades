@@ -25,7 +25,6 @@ enum class TableTalkCategory(val lines: List<String>) {
             "Not today!",
             "How Bart Simpson say it?  'Eat my shorts!'",
             "Yo, calm down, homie.",
-            "Sit yo ass down somewhere.",
             "I got you partner!"
         )
     ),
