@@ -24,10 +24,12 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -117,30 +119,61 @@ fun PlayerBadgeView(
             modifier = if (isTurn) {
                 Modifier.drawWithContent {
                     drawContent()
-                    // Chasing bright electric sparks racing along the bluish border
-                    val radiusPx = 10.dp.toPx()
-                    val strokePx = 2.2.dp.toPx()
-                    rotate(degrees = sweepAngle, pivot = center) {
-                        drawRoundRect(
-                            brush = Brush.sweepGradient(
-                                0.0f to Color.Transparent,
-                                0.08f to TurnHighlight,
-                                0.16f to Color(0xFFE0FFFF),
-                                0.24f to TurnHighlight,
-                                0.32f to Color.Transparent,
-                                0.50f to Color.Transparent,
-                                0.58f to TurnHighlight,
-                                0.66f to Color(0xFFE0FFFF),
-                                0.74f to TurnHighlight,
-                                0.82f to Color.Transparent,
-                                1.0f to Color.Transparent,
-                                center = center
-                            ),
-                            topLeft = Offset(strokePx / 2f, strokePx / 2f),
-                            size = Size(size.width - strokePx, size.height - strokePx),
-                            cornerRadius = CornerRadius(radiusPx, radiusPx),
-                            style = Stroke(width = strokePx)
+                    // Trace two bright electric cyan-white chasing lights strictly along the badge border
+                    val strokePx = 2.6.dp.toPx()
+                    val half = strokePx / 2f
+                    val radiusPx = (10.dp.toPx() - half).coerceAtLeast(1f)
+                    val borderPath = Path().apply {
+                        addRoundRect(
+                            RoundRect(
+                                left = half,
+                                top = half,
+                                right = size.width - half,
+                                bottom = size.height - half,
+                                cornerRadius = CornerRadius(radiusPx, radiusPx)
+                            )
                         )
+                    }
+                    val pm = PathMeasure()
+                    pm.setPath(borderPath, forceClosed = true)
+                    val totalLen = pm.length
+                    if (totalLen > 0f) {
+                        val phase = (sweepAngle / 360f) * totalLen
+                        val segLen = totalLen * 0.16f
+                        val segPath = Path()
+                        val headPath = Path()
+
+                        for (offsetIdx in 0..1) {
+                            val start = (phase + offsetIdx * (totalLen * 0.5f)) % totalLen
+                            val end = start + segLen
+                            segPath.reset()
+                            if (end <= totalLen) {
+                                pm.getSegment(start, end, segPath, true)
+                            } else {
+                                pm.getSegment(start, totalLen, segPath, true)
+                                pm.getSegment(0f, end - totalLen, segPath, true)
+                            }
+                            drawPath(
+                                path = segPath,
+                                color = TurnHighlight.copy(alpha = 0.95f),
+                                style = Stroke(width = strokePx + 1.2.dp.toPx(), cap = StrokeCap.Round)
+                            )
+
+                            val headStart = (start + segLen * 0.6f) % totalLen
+                            val headEnd = headStart + segLen * 0.4f
+                            headPath.reset()
+                            if (headEnd <= totalLen) {
+                                pm.getSegment(headStart, headEnd, headPath, true)
+                            } else {
+                                pm.getSegment(headStart, totalLen, headPath, true)
+                                pm.getSegment(0f, headEnd - totalLen, headPath, true)
+                            }
+                            drawPath(
+                                path = headPath,
+                                color = Color(0xFFE0FFFF).copy(alpha = 0.8f + buzzAlpha * 0.2f),
+                                style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                            )
+                        }
                     }
                 }
             } else {
