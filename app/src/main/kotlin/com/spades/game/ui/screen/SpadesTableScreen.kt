@@ -435,6 +435,32 @@ fun SpadesTableScreen(
                     modifier = Modifier.align(Alignment.Center)
                 )
 
+                // Voice sound-bite speech quip banner (first spade cut, over-cut, beating an Ace)
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = uiState.tableTalkEvent != null,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier.align(Alignment.TopCenter)
+                ) {
+                    uiState.tableTalkEvent?.let { talk ->
+                        val speakerName = gs.badgeNameFor(talk.speaker)
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = Color(0xEE0B1D3A)),
+                            border = BorderStroke(1.2.dp, GoldAccent),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.padding(top = 4.dp, start = 16.dp, end = 16.dp)
+                        ) {
+                            Text(
+                                text = "💬 $speakerName: \"${talk.line}\"",
+                                color = GoldAccent,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.5.sp,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+
                 // Toast Banner
                 androidx.compose.animation.AnimatedVisibility(
                     visible = uiState.toastMessage != null,

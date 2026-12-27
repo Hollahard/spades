@@ -53,6 +53,8 @@ import com.spades.game.network.OkHttpOnlineMatchClient
 import com.spades.game.network.OnlineMatchClient
 import com.spades.game.network.OnlineSocketEvent
 import com.spades.game.ui.audio.SoundManager
+import com.spades.game.ui.audio.TableTalkDetector
+import com.spades.game.ui.audio.TableTalkEvent
 import com.spades.game.ui.components.DECK_SHUFFLE_DURATION_MS
 import com.spades.game.ui.theme.TableTheme
 import kotlinx.coroutines.Job
@@ -97,6 +99,7 @@ data class SpadesUiState(
     val tableTheme: TableTheme = TableTheme.CLASSIC_WOOD,
     val isMuted: Boolean = false,
     val toastMessage: String? = null,
+    val tableTalkEvent: TableTalkEvent? = null,
     val trickWinner: PlayerPosition? = null,
     val isSweeping: Boolean = false,
     val isShuffling: Boolean = false,
@@ -151,6 +154,7 @@ class SpadesGameViewModel(
     private var botJob: Job? = null
     private var shuffleJob: Job? = null
     private var toastJob: Job? = null
+    private var tableTalkJob: Job? = null
     private var turnTimerJob: Job? = null
     private var activeTurnKey: String? = null
     private var lastOnlineStateSeq: Long = 0L
@@ -580,9 +584,17 @@ class SpadesGameViewModel(
         }
 
         val trickWinner = if (isTrickComplete) TrickResolver.resolveWinner(gs.currentTrick, gs.jokerMode).player else null
+        val prevTrick = _uiState.value.gameState.currentTrick
         val wasHuman = _uiState.value.isHumanTurn
         if (!wasHuman && isHuman) {
             soundManager?.playYourTurn()
+        }
+        if (gs.phase == GamePhase.PLAYING &&
+            gs.roundNumber == _uiState.value.gameState.roundNumber &&
+            gs.currentTrick.trickNumber == prevTrick.trickNumber &&
+            gs.currentTrick.plays.size == prevTrick.plays.size + 1
+        ) {
+            maybeTriggerTableTalk(prevTrick, gs.currentTrick, gs)
         }
 
         _uiState.update {
@@ -1096,12 +1108,14 @@ class SpadesGameViewModel(
         }
 
         cancelTurnTimer()
+        val prevTrick = state.currentTrick
         val wasBroken = state.spadesBroken
         engine.playCard(PlayerPosition.SOUTH, card, autoResolveTrick = false)
         soundManager?.playCard()
         if (!wasBroken && engine.state.spadesBroken) {
             soundManager?.playSpadesBroken()
         }
+        maybeTriggerTableTalk(prevTrick, engine.state.currentTrick, engine.state)
         syncState()
         triggerBotTurnsIfNeeded()
     }
@@ -1153,6 +1167,30 @@ class SpadesGameViewModel(
         toastJob = viewModelScope.launch {
             delay(2400)
             _uiState.update { if (it.toastMessage == message) it.copy(toastMessage = null) else it }
+        }
+    }
+
+    private fun maybeTriggerTableTalk(
+        previousTrick: com.spades.game.core.model.Trick,
+        newTrick: com.spades.game.core.model.Trick,
+        gs: SpadesGameState
+    ) {
+        if (newTrick.plays.size != previousTrick.plays.size + 1) return
+        val latestPlay = newTrick.plays.lastOrNull() ?: return
+        val event = TableTalkDetector.pickEvent(
+            previousTrick = previousTrick,
+            newTrick = newTrick,
+            playedCard = latestPlay.card,
+            player = latestPlay.player,
+            jokerMode = gs.jokerMode,
+            isCutthroat = gs.isCutthroat
+        ) ?: return
+        soundManager?.speakTableTalk(event.line)
+        tableTalkJob?.cancel()
+        _uiState.update { it.copy(tableTalkEvent = event) }
+        tableTalkJob = viewModelScope.launch {
+            delay(2800L)
+            _uiState.update { if (it.tableTalkEvent == event) it.copy(tableTalkEvent = null) else it }
         }
     }
 
@@ -1434,7 +1472,13 @@ class SpadesGameViewModel(
                     delay(currentSpeed.delayMs)
                 }
 
+                val prevTrick = engine.state.currentTrick
                 val didPlay = engine.playBotTurn(autoResolveTrick = false)
+                if (didPlay && engine.state.currentTrick.trickNumber == prevTrick.trickNumber &&
+                    engine.state.currentTrick.plays.size == prevTrick.plays.size + 1
+                ) {
+                    maybeTriggerTableTalk(prevTrick, engine.state.currentTrick, engine.state)
+                }
                 syncState()
 
                 if (engine.state.currentTrick.isComplete) {

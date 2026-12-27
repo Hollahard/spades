@@ -11,7 +11,13 @@ class SoundManager(
 ) {
     private val random = Random()
 
+    private val voiceBiteManager = VoiceBiteManager(context)
+
     var isMuted: Boolean = false
+        set(value) {
+            field = value
+            voiceBiteManager.isMuted = value
+        }
 
     private val soundPool: SoundPool? by lazy {
         try {
@@ -57,6 +63,11 @@ class SoundManager(
     fun playTrickClear() = play(SoundEffect.TRICK_CLEAR, volume = 0.8f)
     fun playSpadesBroken() = play(SoundEffect.SPADES_BROKEN, volume = 0.9f)
     fun playYourTurn() = play(SoundEffect.YOUR_TURN, volume = 0.75f)
+    fun speakTableTalk(line: String) {
+        if (!isMuted) {
+            voiceBiteManager.speak(line)
+        }
+    }
 
     fun playCard() {
         val playCardEffects = listOf(
@@ -81,6 +92,7 @@ class SoundManager(
     }
 
     fun release() {
+        voiceBiteManager.release()
         try {
             soundPool?.release()
         } catch (_: Throwable) {
