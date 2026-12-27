@@ -54,6 +54,17 @@ val BrassGold = Color(0xFFD4B56A)
 val BrassGoldDark = Color(0xFF8C6D32)
 val GlassHeaderBg = Color(0xB80E2520)
 
+// Steel Lounge Theme Colors (Optional Modern Slate Look)
+val SteelRailDark = Color(0xFF1A1F28)
+val SteelRailMid = Color(0xFF333B48)
+val SteelRailLight = Color(0xFF4F596A)
+val SlateFeltCenter = Color(0xFF282E3D)
+val SlateFeltMid = Color(0xFF1B202C)
+val SlateFeltEdge = Color(0xFF12161F)
+val SteelSilver = Color(0xFF9EA9BC)
+val SteelSilverDark = Color(0xFF4C5566)
+val SteelHeaderBg = Color(0xD9181D27)
+
 enum class TableTheme(val displayName: String, val description: String) {
     CLASSIC_WOOD(
         displayName = "Classic Wood",
@@ -62,6 +73,10 @@ enum class TableTheme(val displayName: String, val description: String) {
     CASINO_ROYAL(
         displayName = "Casino Royal",
         description = "Walnut rail frame, full emerald felt & ornate gold centerpiece."
+    ),
+    STEEL_LOUNGE(
+        displayName = "Steel Lounge",
+        description = "Brushed steel frame, midnight slate felt & geometric silver ring."
     )
 }
 val CardSuitRed = Color(0xFFD32F2F)

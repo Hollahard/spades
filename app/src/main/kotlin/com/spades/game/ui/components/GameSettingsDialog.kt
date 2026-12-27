@@ -405,7 +405,8 @@ fun GameSettingsDialog(
                             Text(
                                 text = theme.displayName,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 11.sp,
+                                fontSize = 10.sp,
+                                maxLines = 1,
                                 color = if (isSelected) Color.Black else Color.White
                             )
                         }

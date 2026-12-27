@@ -51,6 +51,11 @@ import com.spades.game.ui.theme.PokerGreenCenter
 import com.spades.game.ui.theme.RoyalFeltCenter
 import com.spades.game.ui.theme.RoyalFeltEdge
 import com.spades.game.ui.theme.RoyalFeltMid
+import com.spades.game.ui.theme.SlateFeltCenter
+import com.spades.game.ui.theme.SlateFeltEdge
+import com.spades.game.ui.theme.SlateFeltMid
+import com.spades.game.ui.theme.SteelSilver
+import com.spades.game.ui.theme.SteelSilverDark
 import com.spades.game.ui.theme.TableTheme
 import kotlin.math.PI
 import kotlin.math.cos
@@ -126,6 +131,8 @@ fun TrickCenterView(
     }
 
     val isRoyal = tableTheme == TableTheme.CASINO_ROYAL
+    val isSteel = tableTheme == TableTheme.STEEL_LOUNGE
+    val usesOrnateRing = isRoyal || isSteel
 
     Box(
         modifier = modifier,
@@ -135,7 +142,7 @@ fun TrickCenterView(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            if (!isRoyal) {
+            if (!usesOrnateRing) {
                 // Classic Wood: Book/Lead pill cleanly above the circular table
                 Box(
                     modifier = Modifier
@@ -165,16 +172,16 @@ fun TrickCenterView(
                     .size(diameter)
                     .background(
                         brush = Brush.radialGradient(
-                            colors = if (isRoyal) {
-                                listOf(RoyalFeltCenter, RoyalFeltMid, RoyalFeltEdge)
-                            } else {
-                                listOf(PokerGreenCenter, EmeraldFelt, EmeraldFeltDark)
+                            colors = when (tableTheme) {
+                                TableTheme.CASINO_ROYAL -> listOf(RoyalFeltCenter, RoyalFeltMid, RoyalFeltEdge)
+                                TableTheme.STEEL_LOUNGE -> listOf(SlateFeltCenter, SlateFeltMid, SlateFeltEdge)
+                                TableTheme.CLASSIC_WOOD -> listOf(PokerGreenCenter, EmeraldFelt, EmeraldFeltDark)
                             }
                         ),
                         shape = CircleShape
                     )
                     .then(
-                        if (!isRoyal) {
+                        if (!usesOrnateRing) {
                             Modifier.border(
                                 width = if (trickWinner != null) 2.5.dp else 2.dp,
                                 color = if (trickWinner != null) GoldAccent.copy(alpha = 0.85f) else Color(0xFF4A2F18),
@@ -186,35 +193,40 @@ fun TrickCenterView(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                if (isRoyal) {
-                    // Ornate double-ring gold geometric filigree inspired by Casino Royal draft
+                if (usesOrnateRing) {
+                    // Ornate double-ring geometric filigree (gold for Casino Royal, brushed silver for Steel Lounge)
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val rOuter = size.minDimension / 2f - 2.dp.toPx()
                         val rInner = rOuter - 11.dp.toPx()
                         val center = Offset(size.width / 2f, size.height / 2f)
-                        val activeGold = if (trickWinner != null) GoldAccent else BrassGold
+                        val activeRing = when {
+                            trickWinner != null -> GoldAccent
+                            isSteel -> SteelSilver
+                            else -> BrassGold
+                        }
+                        val secondaryRing = if (isSteel) SteelSilverDark else BrassGoldDark
 
                         drawCircle(
-                            color = activeGold,
+                            color = activeRing,
                             radius = rOuter,
                             center = center,
                             style = Stroke(width = 2.dp.toPx())
                         )
                         drawCircle(
-                            color = BrassGoldDark,
+                            color = secondaryRing,
                             radius = rOuter - 3.dp.toPx(),
                             center = center,
                             style = Stroke(width = 1.dp.toPx())
                         )
                         drawCircle(
-                            color = activeGold.copy(alpha = 0.88f),
+                            color = activeRing.copy(alpha = 0.88f),
                             radius = rInner,
                             center = center,
                             style = Stroke(width = 1.5.dp.toPx())
                         )
 
                         // Geometric chevron/diamond band between the concentric rings
-                        val segments = 32
+                        val segments = if (isSteel) 16 else 32
                         val path = Path()
                         for (i in 0 until segments) {
                             val a0 = (i * 2.0 * PI) / segments
@@ -229,7 +241,7 @@ fun TrickCenterView(
                         }
                         drawPath(
                             path = path,
-                            color = activeGold.copy(alpha = 0.55f),
+                            color = activeRing.copy(alpha = 0.55f),
                             style = Stroke(width = 1.dp.toPx())
                         )
                     }
@@ -309,18 +321,30 @@ fun TrickCenterView(
         }
         }
 
-        if (isRoyal) {
-            // Casino Royal: Pill overlapping the top edge of the ornate gold ring
+        if (usesOrnateRing) {
+            // Pill overlapping the top edge of the ornate centerpiece ring
             Box(
                 modifier = Modifier
                     .zIndex(5f)
                     .clip(RoundedCornerShape(14.dp))
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(Color(0xFF3E4528), Color(0xFF1F2C1E))
+                            colors = if (isSteel) {
+                                listOf(Color(0xFF3E4758), Color(0xFF1F2530))
+                            } else {
+                                listOf(Color(0xFF3E4528), Color(0xFF1F2C1E))
+                            }
                         )
                     )
-                    .border(1.5.dp, if (trickWinner != null) GoldAccent else BrassGold, RoundedCornerShape(14.dp))
+                    .border(
+                        width = 1.5.dp,
+                        color = when {
+                            trickWinner != null -> GoldAccent
+                            isSteel -> SteelSilver
+                            else -> BrassGold
+                        },
+                        shape = RoundedCornerShape(14.dp)
+                    )
                     .padding(horizontal = 16.dp, vertical = 5.dp)
             ) {
                 Text(

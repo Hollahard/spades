@@ -70,6 +70,14 @@ import com.spades.game.ui.theme.GoldAccent
 import com.spades.game.ui.theme.RoyalFeltCenter
 import com.spades.game.ui.theme.RoyalFeltEdge
 import com.spades.game.ui.theme.RoyalFeltMid
+import com.spades.game.ui.theme.SlateFeltCenter
+import com.spades.game.ui.theme.SlateFeltEdge
+import com.spades.game.ui.theme.SlateFeltMid
+import com.spades.game.ui.theme.SteelHeaderBg
+import com.spades.game.ui.theme.SteelRailDark
+import com.spades.game.ui.theme.SteelRailLight
+import com.spades.game.ui.theme.SteelRailMid
+import com.spades.game.ui.theme.SteelSilver
 import com.spades.game.ui.theme.TableTheme
 import com.spades.game.ui.theme.WalnutRailDark
 import com.spades.game.ui.theme.WalnutRailLight
@@ -182,25 +190,28 @@ fun SpadesTableScreen(
     val handCardHeight = if (isLandscape) 68.dp else 86.dp
 
     val isRoyalTheme = uiState.tableTheme == TableTheme.CASINO_ROYAL
+    val isSteelTheme = uiState.tableTheme == TableTheme.STEEL_LOUNGE
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(
-                if (isRoyalTheme) {
-                    Brush.horizontalGradient(
+                when (uiState.tableTheme) {
+                    TableTheme.CASINO_ROYAL -> Brush.horizontalGradient(
                         colors = listOf(WalnutRailDark, WalnutRailLight, WalnutRailMid, WalnutRailLight, WalnutRailDark)
                     )
-                } else {
-                    Brush.radialGradient(
+                    TableTheme.STEEL_LOUNGE -> Brush.horizontalGradient(
+                        colors = listOf(SteelRailDark, SteelRailLight, SteelRailMid, SteelRailLight, SteelRailDark)
+                    )
+                    TableTheme.CLASSIC_WOOD -> Brush.radialGradient(
                         colors = listOf(WoodTableLight, WoodTableMid, WoodTableDark),
                         radius = if (isLandscape) 900f else 1350f
                     )
                 }
             )
             .then(
-                if (isRoyalTheme) {
-                    Modifier
+                when {
+                    isRoyalTheme -> Modifier
                         .padding(horizontal = 6.dp, vertical = 4.dp)
                         .clip(RoundedCornerShape(42.dp))
                         .background(
@@ -210,8 +221,17 @@ fun SpadesTableScreen(
                             )
                         )
                         .border(2.dp, BrassGold.copy(alpha = 0.85f), RoundedCornerShape(42.dp))
-                } else {
-                    Modifier
+                    isSteelTheme -> Modifier
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(SlateFeltCenter, SlateFeltMid, SlateFeltEdge),
+                                radius = if (isLandscape) 900f else 1400f
+                            )
+                        )
+                        .border(1.5.dp, SteelSilver.copy(alpha = 0.65f), RoundedCornerShape(28.dp))
+                    else -> Modifier
                 }
             )
             .statusBarsPadding()
@@ -653,12 +673,23 @@ private fun TopScoreHeader(
     onOpenProfileStats: () -> Unit
 ) {
     val isRoyal = tableTheme == TableTheme.CASINO_ROYAL
+    val isSteel = tableTheme == TableTheme.STEEL_LOUNGE
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 10.dp, vertical = if (isLandscape) 2.dp else 4.dp),
-        colors = CardDefaults.cardColors(containerColor = if (isRoyal) GlassHeaderBg else Color(0xE60B1D3A)),
-        border = if (isRoyal) BorderStroke(1.dp, BrassGold.copy(alpha = 0.45f)) else null,
+        colors = CardDefaults.cardColors(
+            containerColor = when (tableTheme) {
+                TableTheme.CASINO_ROYAL -> GlassHeaderBg
+                TableTheme.STEEL_LOUNGE -> SteelHeaderBg
+                TableTheme.CLASSIC_WOOD -> Color(0xE60B1D3A)
+            }
+        ),
+        border = when {
+            isRoyal -> BorderStroke(1.dp, BrassGold.copy(alpha = 0.45f))
+            isSteel -> BorderStroke(1.dp, SteelSilver.copy(alpha = 0.55f))
+            else -> null
+        },
         shape = RoundedCornerShape(10.dp)
     ) {
         Row(
