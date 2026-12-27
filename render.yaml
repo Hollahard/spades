@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: hollahard-spades-server
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: 8080
+      - key: JWT_HMAC_SECRET
+        generateValue: true
+      - key: ASSET_LINKS_SHA256
+        sync: false

@@ -1,0 +1,121 @@
+package com.spades.server
+
+import com.spades.game.core.network.DisconnectPolicy
+import com.spades.game.core.network.RoomHouseRules
+import com.spades.game.core.profile.PinHasher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import java.security.SecureRandom
+import java.util.concurrent.ConcurrentHashMap
+
+class RoomManager(
+    private val tokenService: TokenService,
+    private val config: ServerConfig,
+    private val scope: CoroutineScope,
+    private val json: Json,
+    private val idleRoomTimeoutMs: Long = 30 * 60 * 1000L
+) {
+    private val rooms = ConcurrentHashMap<String, GameRoom>()
+    private val roomByUser = ConcurrentHashMap<String, String>()
+    private val secureRandom = SecureRandom()
+
+    init {
+        scope.launch {
+            while (isActive) {
+                delay(60_000L)
+                sweepStaleRooms()
+            }
+        }
+    }
+
+    fun createRoom(
+        hostUserId: String,
+        houseRules: RoomHouseRules,
+        disconnectPolicy: DisconnectPolicy,
+        passcode: String?,
+        inviteBaseUrl: String
+    ): GameRoom {
+        val code = generateUniqueCode()
+        val cleanPasscode = passcode?.trim()?.takeIf { it.isNotEmpty() }
+        val salt = if (cleanPasscode != null) PinHasher.generateSalt() else null
+        val hash = if (cleanPasscode != null && salt != null) GameRoom.hashPasscode(cleanPasscode, salt) else null
+        val inviteUrl = "${inviteBaseUrl.trimEnd('/')}/join?code=$code"
+
+        val room = GameRoom(
+            roomCode = code,
+            inviteUrl = inviteUrl,
+            hostUserId = hostUserId,
+            initialHouseRules = houseRules,
+            initialDisconnectPolicy = disconnectPolicy,
+            passcodeHash = hash,
+            passcodeSalt = salt,
+            tokenService = tokenService,
+            config = config,
+            scope = scope,
+            json = json
+        )
+        rooms[code] = room
+        roomByUser[hostUserId] = code
+        return room
+    }
+
+    fun getRoom(roomCode: String): GameRoom? = rooms[normalizeCode(roomCode)]
+
+    fun bindUserToRoom(userId: String, roomCode: String) {
+        roomByUser[userId] = normalizeCode(roomCode)
+    }
+
+    fun unbindUser(userId: String) {
+        roomByUser.remove(userId)
+    }
+
+    suspend fun removeRoomIfEmpty(roomCode: String) {
+        val key = normalizeCode(roomCode)
+        val room = rooms[key] ?: return
+        if (room.playerCountConnected() == 0 && !room.hasStartedMatch()) {
+            room.closeRoom()
+            rooms.remove(key)
+        }
+    }
+
+    /**
+     * Expires idle rooms with no activity for more than [idleRoomTimeoutMs] (30 minutes default).
+     */
+    fun sweepStaleRooms(nowMs: Long = System.currentTimeMillis()): Int {
+        var swept = 0
+        val iterator = rooms.entries.iterator()
+        while (iterator.hasNext()) {
+            val (code, room) = iterator.next()
+            if (nowMs - room.lastActivityEpochMs >= idleRoomTimeoutMs) {
+                room.closeRoom()
+                iterator.remove()
+                roomByUser.entries.removeIf { it.value == code }
+                swept++
+            }
+        }
+        return swept
+    }
+
+    fun activeRoomCount(): Int = rooms.size
+
+    private fun generateUniqueCode(): String {
+        val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        while (true) {
+            val suffix = buildString(4) {
+                repeat(4) { append(alphabet[secureRandom.nextInt(alphabet.length)]) }
+            }
+            val code = "SPD-$suffix"
+            if (!rooms.containsKey(code)) return code
+        }
+    }
+
+    companion object {
+        fun normalizeCode(raw: String): String {
+            val clean = raw.trim().uppercase().replace(" ", "")
+            return if (clean.startsWith("SPD-") || clean.length != 4) clean else "SPD-$clean"
+        }
+    }
+}

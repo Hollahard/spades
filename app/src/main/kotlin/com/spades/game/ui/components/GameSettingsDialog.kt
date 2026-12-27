@@ -1,0 +1,351 @@
+package com.spades.game.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import com.spades.game.core.ai.AiDifficulty
+import com.spades.game.core.model.GameMode
+import com.spades.game.core.rules.ScoreCalculator
+import com.spades.game.core.state.MatchPlayMode
+import com.spades.game.ui.theme.EmeraldFeltDark
+import com.spades.game.ui.theme.GoldAccent
+
+@Composable
+fun GameSettingsDialog(
+    currentMode: GameMode,
+    currentDifficulty: AiDifficulty,
+    targetWinningScore: Int = ScoreCalculator.WINNING_SCORE,
+    matchPlayMode: MatchPlayMode = MatchPlayMode.SOLO_AI,
+    turnTimerEnabledInSolo: Boolean = false,
+    turnTimerDurationSeconds: Int = 15,
+    isMuted: Boolean,
+    onModeSelected: (GameMode) -> Unit,
+    onDifficultySelected: (AiDifficulty) -> Unit,
+    onTargetWinningScoreSelected: (Int) -> Unit = {},
+    onToggleSoloTimer: (Boolean) -> Unit = {},
+    onTimerDurationSelected: (Int) -> Unit = {},
+    onToggleMute: () -> Unit,
+    onOpenLobby: (() -> Unit)? = null,
+    onDismiss: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = EmeraldFeltDark),
+            border = BorderStroke(2.dp, GoldAccent)
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(16.dp)
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "⚙️ GAME SETTINGS",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Black,
+                    color = GoldAccent
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // 1. Game Mode Selection
+                Text(
+                    text = "HARDWOOD SPADES VARIANT",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.LightGray,
+                    modifier = Modifier.align(Alignment.Start)
+                )
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                GameMode.entries.forEach { mode ->
+                    val isSelected = mode == currentMode
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 3.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (isSelected) GoldAccent else Color(0x33FFFFFF))
+                            .clickable { onModeSelected(mode) }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Column {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = mode.displayName,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
+                                    color = if (isSelected) Color.Black else Color.White
+                                )
+                                if (isSelected) {
+                                    Text(
+                                        text = "✓ ACTIVE",
+                                        fontWeight = FontWeight.Black,
+                                        fontSize = 10.sp,
+                                        color = Color.Black
+                                    )
+                                }
+                            }
+                            Text(
+                                text = mode.description,
+                                fontSize = 9.5.sp,
+                                color = if (isSelected) Color(0xFF222222) else Color.LightGray
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                HorizontalDivider(color = Color(0x33FFFFFF))
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // 2. AI Difficulty Selection
+                Text(
+                    text = "BOT AI DIFFICULTY",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.LightGray,
+                    modifier = Modifier.align(Alignment.Start)
+                )
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    AiDifficulty.entries.forEach { diff ->
+                        val isSelected = diff == currentDifficulty
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (isSelected) Color(0xFF1B5E20) else Color(0x33FFFFFF))
+                                .clickable { onDifficultySelected(diff) }
+                                .padding(vertical = 6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "${diff.displayName} (${(diff.optimalPlayProbability * 100).toInt()}%)",
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                fontSize = 10.5.sp,
+                                color = if (isSelected) GoldAccent else Color.White
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                HorizontalDivider(color = Color(0x33FFFFFF))
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // 3. Winning Score Target (200, 300, or 500 pts)
+                Text(
+                    text = "WINNING SCORE TARGET",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.LightGray,
+                    modifier = Modifier.align(Alignment.Start)
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    ScoreCalculator.TARGET_SCORE_OPTIONS.forEach { score ->
+                        val selected = score == targetWinningScore
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (selected) GoldAccent else Color(0x33FFFFFF))
+                                .clickable { onTargetWinningScoreSelected(score) }
+                                .padding(vertical = 6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "$score pts",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selected) Color.Black else Color.White
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                HorizontalDivider(color = Color(0x33FFFFFF))
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // 4. Turn Timer Controls (Optional in Solo, Auto-ON in Local & Online Multiplayer)
+                val isMultiplayer = matchPlayMode.isMultiplayer
+                val timerEffective = isMultiplayer || turnTimerEnabledInSolo
+
+                Text(
+                    text = "TURN TIMER",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.LightGray,
+                    modifier = Modifier.align(Alignment.Start)
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0x22FFFFFF))
+                        .then(
+                            if (!isMultiplayer) Modifier.clickable { onToggleSoloTimer(!turnTimerEnabledInSolo) }
+                            else Modifier
+                        )
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (isMultiplayer) "Turn Timer (Multiplayer)" else "Turn Timer (Solo Mode)",
+                        fontSize = 12.sp,
+                        color = Color.White
+                    )
+                    Text(
+                        text = when {
+                            isMultiplayer -> "🔒 AUTO-ON"
+                            turnTimerEnabledInSolo -> "⏱ ON"
+                            else -> "OFF"
+                        },
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (timerEffective) GoldAccent else Color.LightGray
+                    )
+                }
+
+                if (timerEffective) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(10, 15, 20, 30).forEach { seconds ->
+                            val selected = seconds == turnTimerDurationSeconds
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (selected) GoldAccent else Color(0x33FFFFFF))
+                                    .clickable { onTimerDurationSelected(seconds) }
+                                    .padding(vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "${seconds}s",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) Color.Black else Color.White
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                HorizontalDivider(color = Color(0x33FFFFFF))
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // 4. Audio Sound Toggle
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0x22FFFFFF))
+                        .clickable { onToggleMute() }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Sound Effects (Card Audio)",
+                        fontSize = 12.sp,
+                        color = Color.White
+                    )
+                    Text(
+                        text = if (isMuted) "🔇 MUTED" else "🔊 ON",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isMuted) Color(0xFFFF7043) else Color(0xFF81C784)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                if (onOpenLobby != null) {
+                    OutlinedButton(
+                        onClick = {
+                            onDismiss()
+                            onOpenLobby()
+                        },
+                        border = BorderStroke(1.dp, GoldAccent),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(38.dp)
+                    ) {
+                        Text(
+                            text = "👤 LOBBY / SWITCH PLAYER",
+                            color = GoldAccent,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.5.sp
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+
+                Button(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = GoldAccent, contentColor = Color.Black),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(38.dp)
+                ) {
+                    Text(text = "DONE", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,1330 @@
+package com.spades.game.ui.screen
+
+import android.content.Intent
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.spades.game.core.ai.AiDifficulty
+import com.spades.game.core.model.GameMode
+import com.spades.game.core.model.PlayerPosition
+import com.spades.game.core.network.DisconnectPolicy
+import com.spades.game.core.network.RoomHouseRules
+import com.spades.game.core.network.RoomLobbyState
+import com.spades.game.core.network.SeatMode
+import com.spades.game.core.profile.ActiveSession
+import com.spades.game.core.profile.PlayerProfile
+import com.spades.game.core.rules.ScoreCalculator
+import com.spades.game.core.state.GamePhase
+import com.spades.game.core.state.MatchPlayMode
+import com.spades.game.core.state.SavedMatchSnapshot
+import com.spades.game.data.OnlineSessionCredentials
+import com.spades.game.ui.components.ProfileStatsDialog
+import com.spades.game.ui.theme.EmeraldFelt
+import com.spades.game.ui.theme.EmeraldFeltDark
+import com.spades.game.ui.theme.GoldAccent
+
+private enum class LobbyTab {
+    PROFILES,
+    ONLINE,
+    GUEST
+}
+
+@Composable
+fun LobbyScreen(
+    activeSession: ActiveSession,
+    savedProfiles: List<PlayerProfile>,
+    initialMode: GameMode,
+    initialDifficulty: AiDifficulty,
+    targetWinningScore: Int = ScoreCalculator.WINNING_SCORE,
+    matchPlayMode: MatchPlayMode = MatchPlayMode.SOLO_AI,
+    turnTimerEnabledInSolo: Boolean = false,
+    turnTimerDurationSeconds: Int = 15,
+    resumableMatch: SavedMatchSnapshot? = null,
+    onlineAuthSession: OnlineSessionCredentials? = null,
+    onlineServerUrl: String = OnlineSessionCredentials.DEFAULT_ONLINE_SERVER_URL,
+    onlineConnected: Boolean = false,
+    onlineLoading: Boolean = false,
+    onlineError: String? = null,
+    onlineRoom: RoomLobbyState? = null,
+    pendingInviteCode: String? = null,
+    mySeat: PlayerPosition = PlayerPosition.SOUTH,
+    authError: String?,
+    onCreateProfile: (username: String, pin: String) -> Boolean,
+    onSignInProfile: (profileId: String, pin: String) -> Boolean,
+    onDeleteProfile: (profileId: String, pin: String) -> Boolean = { _, _ -> false },
+    onPlayAsGuest: (displayName: String) -> Unit,
+    onSignOut: () -> Unit,
+    onResumeMatch: () -> Unit = {},
+    onDiscardSavedMatch: () -> Unit = {},
+    onServerUrlChanged: (String) -> Unit = {},
+    onSignInFriendBooth: (String, String) -> Unit = { _, _ -> },
+    onSignOutOnline: () -> Unit = {},
+    onCreateFriendsRoom: (RoomHouseRules, DisconnectPolicy, String?) -> Unit = { _, _, _ -> },
+    onJoinFriendsRoom: (String, String?) -> Unit = { _, _ -> },
+    onClaimOnlineSeat: (PlayerPosition) -> Unit = {},
+    onSetOnlineSeatMode: (PlayerPosition, SeatMode) -> Unit = { _, _ -> },
+    onSetOnlineDisconnectPolicy: (DisconnectPolicy) -> Unit = {},
+    onReconnectOnlineRoom: () -> Unit = {},
+    onStartOnlineRoomMatch: () -> Unit = {},
+    onLeaveOnlineRoom: () -> Unit = {},
+    onClearPendingInvite: () -> Unit = {},
+    onClearOnlineError: () -> Unit = {},
+    onTargetWinningScoreSelected: (Int) -> Unit = {},
+    onToggleSoloTimer: (Boolean) -> Unit = {},
+    onTimerDurationSelected: (Int) -> Unit = {},
+    onClearError: () -> Unit,
+    onStartMatch: (GameMode, AiDifficulty) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var selectedTab by remember(activeSession, pendingInviteCode) {
+        mutableStateOf(
+            if (pendingInviteCode != null) LobbyTab.ONLINE else LobbyTab.PROFILES
+        )
+    }
+    var selectedMode by remember { mutableStateOf(initialMode) }
+    var selectedDifficulty by remember { mutableStateOf(initialDifficulty) }
+
+    // Guest input state
+    var guestNameInput by remember(activeSession) {
+        val seed = (activeSession as? ActiveSession.Guest)?.displayName?.takeIf { it != "You" } ?: "Guest"
+        mutableStateOf(seed)
+    }
+
+    // Create profile state
+    var showCreateForm by remember(savedProfiles.size) { mutableStateOf(savedProfiles.isEmpty()) }
+    var newUsername by remember { mutableStateOf("") }
+    var newPin by remember { mutableStateOf("") }
+    var confirmPin by remember { mutableStateOf("") }
+    var localValidationError by remember { mutableStateOf<String?>(null) }
+
+    // Unlock existing profile state
+    var unlockingProfile by remember { mutableStateOf<PlayerProfile?>(null) }
+    var unlockPin by remember { mutableStateOf("") }
+
+    // Delete existing profile confirmation state
+    var deletingProfile by remember { mutableStateOf<PlayerProfile?>(null) }
+    var deletePin by remember { mutableStateOf("") }
+    var deleteError by remember { mutableStateOf<String?>(null) }
+
+    // Online Friends-Only Booth + Room inputs
+    val context = LocalContext.current
+    var onlineHandleInput by remember(onlineAuthSession, activeSession) {
+        val seed = onlineAuthSession?.displayName
+            ?: (activeSession as? ActiveSession.SignedIn)?.profile?.username
+            ?: ""
+        mutableStateOf(seed)
+    }
+    var serverUrlInput by remember(onlineServerUrl) { mutableStateOf(onlineServerUrl) }
+    var showServerConfig by remember { mutableStateOf(false) }
+    var hostPasscodeInput by remember { mutableStateOf("") }
+    var joinCodeInput by remember(pendingInviteCode) { mutableStateOf(pendingInviteCode ?: "") }
+    var joinPasscodeInput by remember { mutableStateOf("") }
+    var allowNilRule by remember { mutableStateOf(true) }
+    var allowBlindNilRule by remember { mutableStateOf(true) }
+    var bagPenaltyRule by remember { mutableStateOf(true) }
+    var firstHandBostonRule by remember { mutableStateOf(true) }
+    var disconnectPolicy by remember { mutableStateOf(DisconnectPolicy.AUTO_BOT_60S) }
+
+    // Stats preview dialog
+    var showStatsDialog by remember { mutableStateOf(false) }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Brush.radialGradient(colors = listOf(EmeraldFelt, EmeraldFeltDark), radius = 1200f))
+            .statusBarsPadding()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = "♠ HOLLAHARD SPADES ♠",
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Black,
+                color = GoldAccent
+            )
+            Text(
+                text = "Player Profile & Match Setup",
+                fontSize = 12.sp,
+                color = Color.LightGray
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Active Session Banner
+            if (activeSession is ActiveSession.SignedIn) {
+                val p = activeSession.profile
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xCC06231B)),
+                    border = BorderStroke(1.5.dp, GoldAccent)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Signed in: ${p.username}",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = GoldAccent
+                            )
+                            Text(
+                                text = "${p.stats.gamesWon}W - ${p.stats.gamesLost}L • ${p.stats.winRatePercent}% Win Rate",
+                                fontSize = 11.sp,
+                                color = Color.LightGray
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedButton(
+                                onClick = { showStatsDialog = true },
+                                border = BorderStroke(1.dp, GoldAccent)
+                            ) {
+                                Text("Stats", color = GoldAccent, fontSize = 11.sp)
+                            }
+                            OutlinedButton(
+                                onClick = onSignOut,
+                                border = BorderStroke(1.dp, Color.Gray)
+                            ) {
+                                Text("Sign Out", color = Color.LightGray, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            // Resumable Interrupted Match Banner (if user closed mid-hand)
+            if (resumableMatch != null) {
+                val gs = resumableMatch.gameState
+                val ns = gs.teamScores[com.spades.game.core.model.Team.NORTH_SOUTH] ?: 0
+                val ew = gs.teamScores[com.spades.game.core.model.Team.EAST_WEST] ?: 0
+                val phaseLabel = when (gs.phase) {
+                    GamePhase.BIDDING -> "Bidding"
+                    GamePhase.PLAYING -> "Trick #${gs.currentTrick.trickNumber}"
+                    GamePhase.ROUND_ENDED -> "Round Summary"
+                    else -> "In Progress"
+                }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xEE144736)),
+                    border = BorderStroke(2.dp, GoldAccent)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(
+                            text = "⏸ INTERRUPTED HAND SAVED",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Black,
+                            color = GoldAccent
+                        )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = "Round ${gs.roundNumber} ($phaseLabel) • US $ns pts vs THEM $ew pts",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = onResumeMatch,
+                                colors = ButtonDefaults.buttonColors(containerColor = GoldAccent),
+                                modifier = Modifier.weight(1.6f)
+                            ) {
+                                Text(
+                                    text = "▶ RESUME HAND",
+                                    color = Color.Black,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Black
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = onDiscardSavedMatch,
+                                border = BorderStroke(1.dp, Color.Gray),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Discard", color = Color.LightGray, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            // Tab Selector: Local Profile vs Online Play vs Guest
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0x66000000))
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                LobbyTabButton(
+                    label = "🔐 Local",
+                    selected = selectedTab == LobbyTab.PROFILES,
+                    onClick = {
+                        selectedTab = LobbyTab.PROFILES
+                        localValidationError = null
+                        onClearError()
+                        onClearOnlineError()
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                LobbyTabButton(
+                    label = "🤝 Friends",
+                    selected = selectedTab == LobbyTab.ONLINE,
+                    onClick = {
+                        selectedTab = LobbyTab.ONLINE
+                        localValidationError = null
+                        onClearError()
+                        onClearOnlineError()
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                LobbyTabButton(
+                    label = "🎲 Guest",
+                    selected = selectedTab == LobbyTab.GUEST,
+                    onClick = {
+                        selectedTab = LobbyTab.GUEST
+                        localValidationError = null
+                        onClearError()
+                        onClearOnlineError()
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xCC06231B)),
+                border = BorderStroke(1.dp, Color(0x33FFFFFF))
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    val displayError = localValidationError ?: authError
+                    if (displayError != null) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 10.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(0xCC8E0000))
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text(text = displayError, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+
+                    if (selectedTab == LobbyTab.PROFILES) {
+                        // Saved Profiles List
+                        if (savedProfiles.isNotEmpty()) {
+                            Text(
+                                text = "SAVED PROFILES",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.LightGray
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+
+                            savedProfiles.forEach { profile ->
+                                val isActive = (activeSession as? ActiveSession.SignedIn)?.profile?.id == profile.id
+                                val isUnlockTarget = unlockingProfile?.id == profile.id
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 4.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (isActive) Color(0x44FFD700) else Color(0x22FFFFFF))
+                                        .clickable {
+                                            onClearError()
+                                            localValidationError = null
+                                            if (!isActive) {
+                                                unlockingProfile = if (isUnlockTarget) null else profile
+                                                unlockPin = ""
+                                            }
+                                        }
+                                        .padding(10.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = if (isActive) "✓ ${profile.username}" else "🔒 ${profile.username}",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (isActive) GoldAccent else Color.White
+                                            )
+                                            Text(
+                                                text = "${profile.stats.gamesWon}W - ${profile.stats.gamesLost}L (${profile.stats.winRatePercent}%) • AI ${profile.partnerModel.syncPercent}%",
+                                                fontSize = 10.5.sp,
+                                                color = Color.LightGray
+                                            )
+                                        }
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                text = if (isActive) "ACTIVE" else "SIGN IN",
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (isActive) GoldAccent else Color(0xFF80CBC4)
+                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .background(Color(0x55B71C1C))
+                                                    .clickable {
+                                                        onClearError()
+                                                        localValidationError = null
+                                                        deletingProfile = profile
+                                                        deletePin = ""
+                                                        deleteError = null
+                                                    }
+                                                    .padding(horizontal = 7.dp, vertical = 4.dp)
+                                            ) {
+                                                Text(
+                                                    text = "Delete",
+                                                    fontSize = 9.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color(0xFFFFCDD2)
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    if (isUnlockTarget) {
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            LobbyTextField(
+                                                value = unlockPin,
+                                                onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) unlockPin = it },
+                                                label = "4-Digit PIN",
+                                                isPin = true,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Button(
+                                                onClick = {
+                                                    if (onSignInProfile(profile.id, unlockPin)) {
+                                                        unlockingProfile = null
+                                                        unlockPin = ""
+                                                    }
+                                                },
+                                                colors = ButtonDefaults.buttonColors(containerColor = GoldAccent)
+                                            ) {
+                                                Text("Unlock", color = Color.Black, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
+
+                        // Create New Profile Section
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    showCreateForm = !showCreateForm
+                                    localValidationError = null
+                                    onClearError()
+                                }
+                                .padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "+ Create New Local Profile",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = GoldAccent
+                            )
+                            Text(
+                                text = if (showCreateForm) "▲" else "▼",
+                                color = GoldAccent,
+                                fontSize = 12.sp
+                            )
+                        }
+
+                        if (showCreateForm) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            LobbyTextField(
+                                value = newUsername,
+                                onValueChange = { if (it.length <= 16) newUsername = it },
+                                label = "Username (2–16 chars)",
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                LobbyTextField(
+                                    value = newPin,
+                                    onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) newPin = it },
+                                    label = "4-Digit PIN",
+                                    isPin = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                LobbyTextField(
+                                    value = confirmPin,
+                                    onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) confirmPin = it },
+                                    label = "Confirm PIN",
+                                    isPin = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Button(
+                                onClick = {
+                                    if (newPin != confirmPin) {
+                                        localValidationError = "PINs do not match."
+                                    } else {
+                                        localValidationError = null
+                                        if (onCreateProfile(newUsername, newPin)) {
+                                            newUsername = ""
+                                            newPin = ""
+                                            confirmPin = ""
+                                            showCreateForm = false
+                                        }
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = GoldAccent),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Create Profile & Sign In", color = Color.Black, fontWeight = FontWeight.Bold)
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+                        HorizontalDivider(color = Color(0x22FFFFFF))
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Switch to 🤝 Friends to host an invite-only private table or join via invite link!",
+                            fontSize = 10.5.sp,
+                            color = Color(0xFF80CBC4)
+                        )
+                    } else if (selectedTab == LobbyTab.ONLINE) {
+                        if (onlineError != null) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 10.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xCC8E0000))
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text(text = onlineError, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+
+                        if (onlineAuthSession == null) {
+                            Text(
+                                text = "FRIENDS-ONLY PRIVATE BOOTH",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = GoldAccent
+                            )
+                            Text(
+                                text = "No Google/Facebook login required • Invite-only rooms • Zero opponent card leaks",
+                                fontSize = 10.sp,
+                                color = Color.LightGray
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            LobbyTextField(
+                                value = onlineHandleInput,
+                                onValueChange = { if (it.length <= 16) onlineHandleInput = it },
+                                label = "Your Display Name (2–16 chars)",
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Button(
+                                onClick = {
+                                    onServerUrlChanged(serverUrlInput)
+                                    onSignInFriendBooth(onlineHandleInput, serverUrlInput)
+                                },
+                                enabled = !onlineLoading,
+                                colors = ButtonDefaults.buttonColors(containerColor = GoldAccent),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = if (onlineLoading) "Connecting..." else "🤝 ENTER FRIENDS BOOTH",
+                                    color = Color.Black,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Black
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = if (showServerConfig) "▲ Hide Room Server URL" else "⚙ Room Server (${serverUrlInput})",
+                                fontSize = 10.5.sp,
+                                color = Color(0xFF80CBC4),
+                                modifier = Modifier.clickable { showServerConfig = !showServerConfig }
+                            )
+                            if (showServerConfig) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                LobbyTextField(
+                                    value = serverUrlInput,
+                                    onValueChange = {
+                                        serverUrlInput = it
+                                        onServerUrlChanged(it)
+                                    },
+                                    label = "Server URL (https://... or 10.0.2.2:8080)",
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        } else if (onlineRoom == null) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text(
+                                        text = "🤝 ${onlineAuthSession.displayName}",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = GoldAccent
+                                    )
+                                    Text(
+                                        text = if (onlineConnected) "● Booth Ready (Encrypted Session)" else "○ Invite-Only Lobby",
+                                        fontSize = 10.sp,
+                                        color = Color(0xFF80CBC4)
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = onSignOutOnline,
+                                    border = BorderStroke(1.dp, Color.Gray)
+                                ) {
+                                    Text("Change Name", color = Color.LightGray, fontSize = 10.5.sp)
+                                }
+                            }
+
+                            if (!onlineAuthSession.lastRoomCode.isNullOrBlank()) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                OutlinedButton(
+                                    onClick = onReconnectOnlineRoom,
+                                    border = BorderStroke(1.dp, GoldAccent),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("↻ Reconnect Table ${onlineAuthSession.lastRoomCode}", color = GoldAccent, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+                            HorizontalDivider(color = Color(0x22FFFFFF))
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            Text("JOIN WITH INVITE CODE OR LINK", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color.LightGray)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                LobbyTextField(
+                                    value = joinCodeInput,
+                                    onValueChange = { if (it.length <= 8) joinCodeInput = it.uppercase() },
+                                    label = "SPD-XXXX",
+                                    modifier = Modifier.weight(1.2f)
+                                )
+                                LobbyTextField(
+                                    value = joinPasscodeInput,
+                                    onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) joinPasscodeInput = it },
+                                    label = "PIN",
+                                    isPin = true,
+                                    modifier = Modifier.weight(0.9f)
+                                )
+                                Button(
+                                    onClick = {
+                                        onClearPendingInvite()
+                                        onJoinFriendsRoom(joinCodeInput, joinPasscodeInput)
+                                    },
+                                    enabled = !onlineLoading,
+                                    colors = ButtonDefaults.buttonColors(containerColor = GoldAccent)
+                                ) {
+                                    Text("Join", color = Color.Black, fontWeight = FontWeight.Bold)
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(12.dp))
+                            HorizontalDivider(color = Color(0x22FFFFFF))
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            Text("HOST PRIVATE FRIENDS TABLE (1v1 / 2v2 / MIX)", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = GoldAccent)
+                            Spacer(modifier = Modifier.height(6.dp))
+                            // Locked House Rules for the room
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                ChoicePill(
+                                    label = if (allowNilRule) "Nil ON" else "Nil OFF",
+                                    selected = allowNilRule,
+                                    onClick = { allowNilRule = !allowNilRule },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                ChoicePill(
+                                    label = if (allowBlindNilRule) "B.Nil ON" else "B.Nil OFF",
+                                    selected = allowBlindNilRule,
+                                    onClick = { allowBlindNilRule = !allowBlindNilRule },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                ChoicePill(
+                                    label = if (bagPenaltyRule) "10-Bag -100" else "No Bag Pen",
+                                    selected = bagPenaltyRule,
+                                    onClick = { bagPenaltyRule = !bagPenaltyRule },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                ChoicePill(
+                                    label = if (firstHandBostonRule) "1st Boston ON" else "Boston OFF",
+                                    selected = firstHandBostonRule,
+                                    onClick = { firstHandBostonRule = !firstHandBostonRule },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text("ON FRIEND DISCONNECT", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.LightGray)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                DisconnectPolicy.entries.forEach { policy ->
+                                    val shortLabel = when (policy) {
+                                        DisconnectPolicy.AUTO_BOT_30S -> "Bot 30s"
+                                        DisconnectPolicy.AUTO_BOT_60S -> "Bot 60s"
+                                        DisconnectPolicy.PAUSE_FOR_RECONNECT -> "Pause"
+                                    }
+                                    ChoicePill(
+                                        label = shortLabel,
+                                        selected = disconnectPolicy == policy,
+                                        onClick = { disconnectPolicy = policy },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                LobbyTextField(
+                                    value = hostPasscodeInput,
+                                    onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) hostPasscodeInput = it },
+                                    label = "Optional 4-Digit PIN",
+                                    isPin = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Button(
+                                    onClick = {
+                                        onCreateFriendsRoom(
+                                            RoomHouseRules(
+                                                gameMode = selectedMode,
+                                                targetWinningScore = targetWinningScore,
+                                                allowNil = allowNilRule,
+                                                allowBlindNil = allowBlindNilRule,
+                                                bagPenaltyEnabled = bagPenaltyRule,
+                                                firstHandBoston = firstHandBostonRule
+                                            ),
+                                            disconnectPolicy,
+                                            hostPasscodeInput
+                                        )
+                                    },
+                                    enabled = !onlineLoading,
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1B5E20))
+                                ) {
+                                    Text("Host Table", color = Color.White, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        } else {
+                            // Inside Friends-Only Private Waiting Room (ANY seated friend can invite more friends!)
+                            val isHost = onlineRoom.hostSeat == mySeat
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text(
+                                        text = "TABLE ${onlineRoom.roomCode}",
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = GoldAccent
+                                    )
+                                    Text(
+                                        text = "${onlineRoom.houseRules.gameMode.displayName} • /${onlineRoom.houseRules.targetWinningScore} • 15s Timer",
+                                        fontSize = 10.sp,
+                                        color = Color.LightGray
+                                    )
+                                }
+                                Button(
+                                    onClick = {
+                                        val shareText = "Join my Hollahard Spades table! Code: ${onlineRoom.roomCode}\nLink: ${onlineRoom.inviteUrl}"
+                                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_SUBJECT, "Spades Invite: ${onlineRoom.roomCode}")
+                                            putExtra(Intent.EXTRA_TEXT, shareText)
+                                        }
+                                        context.startActivity(Intent.createChooser(shareIntent, "Invite Friend to Spades"))
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1565C0))
+                                ) {
+                                    Text("📤 Share Invite", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Tap an empty seat to pair with your partner (N/S vs E/W):",
+                                fontSize = 10.5.sp,
+                                color = Color(0xFF80CBC4)
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+
+                            // 4-Seat Table Arrangement (North, West, East, South)
+                            listOf(PlayerPosition.NORTH, PlayerPosition.WEST, PlayerPosition.EAST, PlayerPosition.SOUTH).forEach { pos ->
+                                val seatInfo = onlineRoom.seats.first { it.seat == pos }
+                                val isYou = seatInfo.seat == mySeat
+                                val teamTag = if (pos.team == com.spades.game.core.model.Team.NORTH_SOUTH) "US Team" else "THEM Team"
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 2.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (isYou) Color(0x44FFD700) else Color(0x22FFFFFF))
+                                        .clickable(enabled = !seatInfo.isHuman && !isYou) {
+                                            onClaimOnlineSeat(pos)
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "${pos.name} ($teamTag): ${seatInfo.displayName}${if (isYou) " (You)" else ""}",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isYou) GoldAccent else Color.White
+                                        )
+                                        Text(
+                                            text = when {
+                                                seatInfo.isHuman -> if (seatInfo.isConnected) "● Human Ready" else "○ Reconnecting"
+                                                seatInfo.seatMode == SeatMode.RESERVED_OPEN -> "⏳ Reserved for Friend (Tap to Sit)"
+                                                else -> "🤖 AI Bot Fill (Tap to Sit)"
+                                            },
+                                            fontSize = 10.sp,
+                                            color = Color(0xFF80CBC4)
+                                        )
+                                    }
+                                    if (isHost && !seatInfo.isHuman) {
+                                        val nextMode = if (seatInfo.seatMode == SeatMode.BOT_FILL) SeatMode.RESERVED_OPEN else SeatMode.BOT_FILL
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(Color(0x44000000))
+                                                .clickable { onSetOnlineSeatMode(pos, nextMode) }
+                                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                        ) {
+                                            Text(
+                                                text = if (seatInfo.seatMode == SeatMode.BOT_FILL) "Hold Seat" else "Fill w/ Bot",
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = GoldAccent
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (isHost) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    DisconnectPolicy.entries.forEach { policy ->
+                                        val shortLabel = when (policy) {
+                                            DisconnectPolicy.AUTO_BOT_30S -> "Drop: Bot 30s"
+                                            DisconnectPolicy.AUTO_BOT_60S -> "Drop: Bot 60s"
+                                            DisconnectPolicy.PAUSE_FOR_RECONNECT -> "Drop: Pause"
+                                        }
+                                        ChoicePill(
+                                            label = shortLabel,
+                                            selected = onlineRoom.disconnectPolicy == policy,
+                                            onClick = { onSetOnlineDisconnectPolicy(policy) },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = onLeaveOnlineRoom,
+                                    border = BorderStroke(1.dp, Color.Gray),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Leave", color = Color.LightGray, fontSize = 12.sp)
+                                }
+                                if (isHost) {
+                                    Button(
+                                        onClick = onStartOnlineRoomMatch,
+                                        colors = ButtonDefaults.buttonColors(containerColor = GoldAccent),
+                                        modifier = Modifier.weight(1.6f)
+                                    ) {
+                                        Text("▶ READY & DEAL", color = Color.Black, fontWeight = FontWeight.Black, fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        // Guest Tab
+                        Text(
+                            text = "ENTER YOUR GUEST NAME",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.LightGray
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        LobbyTextField(
+                            value = guestNameInput,
+                            onValueChange = { if (it.length <= 16) guestNameInput = it },
+                            label = "Your Display Name",
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "3 random bot players will join the table. Guest games do not save win/loss stats.",
+                            fontSize = 11.sp,
+                            color = Color.LightGray
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Match Options: Game Mode & Difficulty
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xCC06231B)),
+                border = BorderStroke(1.dp, Color(0x33FFFFFF))
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text(
+                        text = "GAME MODE",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.LightGray
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        GameMode.entries.forEach { mode ->
+                            val selected = mode == selectedMode
+                            ChoicePill(
+                                label = mode.displayName,
+                                selected = selected,
+                                onClick = { selectedMode = mode }
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Text(
+                        text = "AI DIFFICULTY",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.LightGray
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        AiDifficulty.entries.forEach { diff ->
+                            ChoicePill(
+                                label = diff.displayName,
+                                selected = diff == selectedDifficulty,
+                                onClick = { selectedDifficulty = diff },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Text(
+                        text = "WINNING SCORE",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.LightGray
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        ScoreCalculator.TARGET_SCORE_OPTIONS.forEach { target ->
+                            ChoicePill(
+                                label = "$target pts",
+                                selected = target == targetWinningScore,
+                                onClick = { onTargetWinningScoreSelected(target) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Turn Timer Setup (Optional in Solo, Auto-ON in Local & Online Multiplayer)
+                    val isMultiplayer = matchPlayMode.isMultiplayer
+                    val timerEffective = isMultiplayer || turnTimerEnabledInSolo
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0x22FFFFFF))
+                            .then(
+                                if (!isMultiplayer) Modifier.clickable { onToggleSoloTimer(!turnTimerEnabledInSolo) }
+                                else Modifier
+                            )
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = "TURN TIMER",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.LightGray
+                            )
+                            Text(
+                                text = if (isMultiplayer) "Auto-enabled with other players" else "Optional when playing solo",
+                                fontSize = 9.5.sp,
+                                color = Color.LightGray.copy(alpha = 0.75f)
+                            )
+                        }
+                        Text(
+                            text = when {
+                                isMultiplayer -> "🔒 AUTO-ON"
+                                turnTimerEnabledInSolo -> "⏱ ON"
+                                else -> "OFF"
+                            },
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (timerEffective) GoldAccent else Color.LightGray
+                        )
+                    }
+
+                    if (timerEffective) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(10, 15, 20, 30).forEach { seconds ->
+                                ChoicePill(
+                                    label = "${seconds}s",
+                                    selected = seconds == turnTimerDurationSeconds,
+                                    onClick = { onTimerDurationSelected(seconds) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Primary Start Match CTA
+            Button(
+                onClick = {
+                    if (selectedTab == LobbyTab.GUEST) {
+                        onPlayAsGuest(guestNameInput)
+                        onStartMatch(selectedMode, selectedDifficulty)
+                    } else {
+                        if (activeSession is ActiveSession.SignedIn) {
+                            onStartMatch(selectedMode, selectedDifficulty)
+                        } else {
+                            localValidationError = "Sign in to a profile, create one, or switch to Play as Guest."
+                        }
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = GoldAccent),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+            ) {
+                val ctaName = if (selectedTab == LobbyTab.GUEST) {
+                    guestNameInput.trim().ifBlank { "Guest" }
+                } else {
+                    (activeSession as? ActiveSession.SignedIn)?.profile?.username ?: "Select Profile"
+                }
+                Text(
+                    text = "DEAL CARDS AS ${ctaName.uppercase()}",
+                    color = Color.Black,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Black
+                )
+            }
+        }
+
+        if (showStatsDialog) {
+            ProfileStatsDialog(
+                session = activeSession,
+                onSwitchProfileOrLobby = { showStatsDialog = false },
+                onDeleteProfile = { id, pin ->
+                    val deleted = onDeleteProfile(id, pin)
+                    if (deleted) {
+                        unlockingProfile = null
+                        deletingProfile = null
+                    }
+                    deleted
+                },
+                onDismiss = { showStatsDialog = false }
+            )
+        }
+
+        deletingProfile?.let { targetProfile ->
+            androidx.compose.ui.window.Dialog(onDismissRequest = { deletingProfile = null }) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(8.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = EmeraldFeltDark),
+                    border = BorderStroke(1.5.dp, Color(0xFFEF5350))
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = "Delete \"${targetProfile.username}\"?",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color(0xFFFF8A80)
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "This permanently removes career stats and all adaptive AI learning for this profile. You can create a fresh profile anytime.",
+                            fontSize = 12.sp,
+                            color = Color.LightGray
+                        )
+                        if (deleteError != null) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = deleteError!!,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFFF8A80)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        LobbyTextField(
+                            value = deletePin,
+                            onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) deletePin = it },
+                            label = "Enter 4-Digit PIN to Confirm",
+                            isPin = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    deletingProfile = null
+                                    deletePin = ""
+                                    deleteError = null
+                                },
+                                border = BorderStroke(1.dp, Color.Gray),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Cancel", color = Color.LightGray, fontSize = 12.sp)
+                            }
+                            Button(
+                                onClick = {
+                                    if (deletePin.length != 4) {
+                                        deleteError = "Enter the 4-digit PIN for this profile."
+                                    } else if (onDeleteProfile(targetProfile.id, deletePin)) {
+                                        if (unlockingProfile?.id == targetProfile.id) {
+                                            unlockingProfile = null
+                                            unlockPin = ""
+                                        }
+                                        deletingProfile = null
+                                        deletePin = ""
+                                        deleteError = null
+                                    } else {
+                                        deleteError = "Incorrect 4-digit PIN."
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828)),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Delete Profile", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LobbyTabButton(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (selected) GoldAccent else Color.Transparent)
+            .clickable { onClick() }
+            .padding(vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (selected) Color.Black else Color.White
+        )
+    }
+}
+
+@Composable
+private fun ChoicePill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (selected) GoldAccent else Color(0x33FFFFFF))
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (selected) Color.Black else Color.White
+        )
+    }
+}
+
+@Composable
+private fun LobbyTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    isPin: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label, fontSize = 11.sp) },
+        singleLine = true,
+        visualTransformation = if (isPin) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+        keyboardOptions = if (isPin) KeyboardOptions(keyboardType = KeyboardType.NumberPassword) else KeyboardOptions.Default,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = Color.White,
+            unfocusedTextColor = Color.White,
+            focusedBorderColor = GoldAccent,
+            unfocusedBorderColor = Color(0x66FFFFFF),
+            focusedLabelColor = GoldAccent,
+            unfocusedLabelColor = Color.LightGray,
+            cursorColor = GoldAccent
+        ),
+        modifier = modifier
+    )
+}

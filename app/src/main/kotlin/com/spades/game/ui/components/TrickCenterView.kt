@@ -1,0 +1,183 @@
+package com.spades.game.ui.components
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.spades.game.core.model.PlayerPosition
+import com.spades.game.core.model.Trick
+import com.spades.game.core.rules.TrickResolver
+import com.spades.game.ui.theme.FeltAccent
+import com.spades.game.ui.theme.GoldAccent
+
+@Composable
+fun TrickCenterView(
+    trick: Trick,
+    spadesBroken: Boolean,
+    modifier: Modifier = Modifier,
+    diameter: Dp = 210.dp,
+    cardWidth: Dp = 48.dp,
+    cardHeight: Dp = 68.dp,
+    trickWinner: PlayerPosition? = null,
+    isSweeping: Boolean = false,
+    playerNames: Map<PlayerPosition, String> = emptyMap(),
+    viewerSeat: PlayerPosition = PlayerPosition.SOUTH
+) {
+    val cardMargin = (diameter * 0.04f).coerceAtLeast(4.dp)
+    val leftSeat = viewerSeat.next
+    val topSeat = viewerSeat.partner
+    val rightSeat = viewerSeat.previous
+
+    val sweepTransition = updateTransition(targetState = isSweeping, label = "TrickSweep")
+    val sweepProgress by sweepTransition.animateFloat(
+        transitionSpec = {
+            if (targetState) {
+                tween(durationMillis = 350, easing = FastOutSlowInEasing)
+            } else {
+                snap()
+            }
+        },
+        label = "SweepProgress"
+    ) { sweeping ->
+        if (sweeping) 1f else 0f
+    }
+
+    val maxSweepDistance = diameter * 0.85f
+    val sweepOffsetX = when (trickWinner) {
+        leftSeat -> -(maxSweepDistance * sweepProgress)
+        rightSeat -> maxSweepDistance * sweepProgress
+        else -> 0.dp
+    }
+    val sweepOffsetY = when (trickWinner) {
+        topSeat -> -(maxSweepDistance * sweepProgress)
+        viewerSeat -> maxSweepDistance * sweepProgress
+        else -> 0.dp
+    }
+    val sweepAlpha = (1f - sweepProgress).coerceIn(0f, 1f)
+
+    Box(
+        modifier = modifier
+            .size(diameter)
+            .background(FeltAccent.copy(alpha = 0.45f), shape = CircleShape)
+            .border(
+                1.5.dp,
+                if (trickWinner != null) GoldAccent.copy(alpha = 0.7f) else Color(0x33FFFFFF),
+                shape = CircleShape
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        val leadSuit = trick.leadSuit
+        val statusText = when {
+            trickWinner != null -> {
+                val winnerName = playerNames[trickWinner] ?: when (trickWinner) {
+                    viewerSeat -> "You"
+                    topSeat -> "Partner"
+                    leftSeat -> "Left"
+                    rightSeat -> "Right"
+                    else -> trickWinner.displayName
+                }
+                when {
+                    trickWinner == viewerSeat || winnerName.equals("You", ignoreCase = true) -> "★ You Take Trick!"
+                    trickWinner.team == viewerSeat.team -> "★ $winnerName Takes Trick!"
+                    else -> "$winnerName Takes Trick"
+                }
+            }
+            leadSuit != null -> "Lead: ${leadSuit.symbol}"
+            spadesBroken -> "♠ Broken"
+            else -> "Trick #${trick.trickNumber}"
+        }
+
+        Text(
+            text = statusText,
+            color = if (trickWinner != null) GoldAccent else Color.White.copy(alpha = 0.35f),
+            fontSize = if (diameter < 180.dp) 10.sp else 12.sp,
+            fontWeight = FontWeight.Bold
+        )
+
+        val winningPlay = if (trick.isComplete) TrickResolver.resolveWinner(trick) else null
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .offset(x = sweepOffsetX, y = sweepOffsetY)
+                .alpha(sweepAlpha)
+        ) {
+            val playsByPlayer = trick.plays.associateBy { it.player }
+
+            // Partner Play (Top)
+            playsByPlayer[topSeat]?.let { play ->
+                PlayingCardView(
+                    card = play.card,
+                    isFaceUp = true,
+                    isHighlighted = winningPlay?.player == topSeat,
+                    width = cardWidth,
+                    height = cardHeight,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .offset(y = cardMargin)
+                )
+            }
+
+            // Viewer Play (Bottom)
+            playsByPlayer[viewerSeat]?.let { play ->
+                PlayingCardView(
+                    card = play.card,
+                    isFaceUp = true,
+                    isHighlighted = winningPlay?.player == viewerSeat,
+                    width = cardWidth,
+                    height = cardHeight,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .offset(y = -cardMargin)
+                )
+            }
+
+            // Left Seat Play
+            playsByPlayer[leftSeat]?.let { play ->
+                PlayingCardView(
+                    card = play.card,
+                    isFaceUp = true,
+                    isHighlighted = winningPlay?.player == leftSeat,
+                    width = cardWidth,
+                    height = cardHeight,
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .offset(x = cardMargin)
+                )
+            }
+
+            // Right Seat Play
+            playsByPlayer[rightSeat]?.let { play ->
+                PlayingCardView(
+                    card = play.card,
+                    isFaceUp = true,
+                    isHighlighted = winningPlay?.player == rightSeat,
+                    width = cardWidth,
+                    height = cardHeight,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .offset(x = -cardMargin)
+                )
+            }
+        }
+    }
+}

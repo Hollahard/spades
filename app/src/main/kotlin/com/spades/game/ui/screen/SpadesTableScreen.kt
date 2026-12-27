@@ -1,0 +1,650 @@
+package com.spades.game.ui.screen
+
+import android.app.Activity
+import android.content.res.Configuration
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.spades.game.core.model.GameMode
+import com.spades.game.core.model.PlayerPosition
+import com.spades.game.core.model.Team
+import com.spades.game.core.state.GamePhase
+import com.spades.game.ui.audio.SoundManager
+import com.spades.game.ui.components.BagMeterView
+import com.spades.game.ui.components.BiddingBar
+import com.spades.game.ui.components.GameSettingsDialog
+import com.spades.game.ui.components.PlayerBadgeView
+import com.spades.game.ui.components.PlayerHandView
+import com.spades.game.ui.components.ProfileStatsDialog
+import com.spades.game.ui.components.ScoreSheetModal
+import com.spades.game.ui.components.TramButton
+import com.spades.game.ui.components.TrickCenterView
+import com.spades.game.ui.components.TurnTimerPopup
+import com.spades.game.ui.theme.EmeraldFelt
+import com.spades.game.ui.theme.EmeraldFeltDark
+import com.spades.game.ui.theme.GoldAccent
+import com.spades.game.ui.viewmodel.AppScreen
+import com.spades.game.ui.viewmodel.GameSpeed
+import com.spades.game.ui.viewmodel.SpadesGameViewModel
+
+@Composable
+fun SpadesTableScreen(
+    viewModel: SpadesGameViewModel = viewModel(),
+    soundManager: SoundManager? = null,
+    modifier: Modifier = Modifier
+) {
+    LaunchedEffect(soundManager) {
+        if (soundManager != null) {
+            viewModel.soundManager = soundManager
+        }
+    }
+
+    val uiState by viewModel.uiState.collectAsState()
+    when (uiState.currentScreen) {
+        AppScreen.WELCOME -> {
+            WelcomeScreen(
+                onFinished = viewModel::onWelcomeFinished,
+                modifier = modifier
+            )
+            return
+        }
+        AppScreen.LOBBY -> {
+            LobbyScreen(
+                activeSession = uiState.activeSession,
+                savedProfiles = uiState.savedProfiles,
+                initialMode = uiState.gameState.gameMode,
+                initialDifficulty = uiState.gameState.aiDifficulty,
+                targetWinningScore = uiState.gameState.targetWinningScore,
+                matchPlayMode = uiState.gameState.matchPlayMode,
+                turnTimerEnabledInSolo = uiState.gameState.turnTimerEnabledInSolo,
+                turnTimerDurationSeconds = uiState.gameState.turnTimerDurationSeconds,
+                resumableMatch = uiState.resumableMatch,
+                onlineAuthSession = uiState.onlineAuthSession,
+                onlineServerUrl = uiState.onlineServerUrl,
+                onlineConnected = uiState.onlineConnected,
+                onlineLoading = uiState.onlineLoading,
+                onlineError = uiState.onlineError,
+                onlineRoom = uiState.onlineRoom,
+                pendingInviteCode = uiState.pendingInviteCode,
+                mySeat = uiState.mySeat,
+                authError = uiState.authError,
+                onCreateProfile = viewModel::createLocalProfile,
+                onSignInProfile = viewModel::signInWithProfile,
+                onDeleteProfile = viewModel::deleteProfile,
+                onPlayAsGuest = viewModel::playAsGuest,
+                onSignOut = viewModel::signOutToGuest,
+                onResumeMatch = { viewModel.resumeSavedMatch() },
+                onDiscardSavedMatch = viewModel::discardSavedMatch,
+                onServerUrlChanged = viewModel::setOnlineServerUrl,
+                onSignInFriendBooth = { name, url -> viewModel.signInFriendBooth(name, url) },
+                onSignOutOnline = viewModel::signOutOnline,
+                onCreateFriendsRoom = viewModel::createFriendsRoom,
+                onJoinFriendsRoom = viewModel::joinFriendsRoom,
+                onClaimOnlineSeat = viewModel::claimOnlineSeat,
+                onSetOnlineSeatMode = viewModel::setOnlineSeatMode,
+                onSetOnlineDisconnectPolicy = viewModel::setOnlineDisconnectPolicy,
+                onReconnectOnlineRoom = viewModel::reconnectOnlineRoom,
+                onStartOnlineRoomMatch = viewModel::startOnlineRoomMatch,
+                onLeaveOnlineRoom = viewModel::leaveOnlineRoom,
+                onClearPendingInvite = viewModel::clearPendingInviteCode,
+                onClearOnlineError = viewModel::clearOnlineError,
+                onTargetWinningScoreSelected = viewModel::setTargetWinningScore,
+                onToggleSoloTimer = viewModel::setTurnTimerEnabledInSolo,
+                onTimerDurationSelected = viewModel::setTurnTimerDuration,
+                onClearError = viewModel::clearAuthError,
+                onStartMatch = { mode, diff -> viewModel.startMatchFromLobby(mode, diff) },
+                modifier = modifier
+            )
+            return
+        }
+        AppScreen.TABLE -> Unit
+    }
+
+    val gs = uiState.gameState
+    val viewerSeat = uiState.mySeat
+    val leftSeat = viewerSeat.next
+    val topSeat = viewerSeat.partner
+    val rightSeat = viewerSeat.previous
+    val myTeam = viewerSeat.team
+    val oppTeam = myTeam.opponent
+    val myHand = gs.hands[viewerSeat] ?: emptyList()
+
+    val haptic = LocalHapticFeedback.current
+    val context = LocalContext.current
+    var showSettingsDialog by remember { mutableStateOf(false) }
+    var showProfileDialog by remember { mutableStateOf(false) }
+
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    // Adaptive sizing for Portrait vs Landscape
+    val trickDiameter = if (isLandscape) 150.dp else 180.dp
+    val trickCardWidth = if (isLandscape) 36.dp else 46.dp
+    val trickCardHeight = if (isLandscape) 50.dp else 64.dp
+    val handCardWidth = if (isLandscape) 46.dp else 56.dp
+    val handCardHeight = if (isLandscape) 68.dp else 86.dp
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(EmeraldFelt, EmeraldFeltDark),
+                    radius = if (isLandscape) 800f else 1200f
+                )
+            )
+            .statusBarsPadding()
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            // 1. Top Scoreboard Bar with Turn Speed Toggle, Bag Meters & Settings
+            TopScoreHeader(
+                round = gs.roundNumber,
+                targetWinningScore = gs.targetWinningScore,
+                gameMode = gs.gameMode,
+                nsScore = gs.teamScores[myTeam] ?: 0,
+                nsBags = gs.cumulativeBags[myTeam] ?: 0,
+                nsBidSummary = gs.teamBidSummary(myTeam),
+                ewScore = gs.teamScores[oppTeam] ?: 0,
+                ewBags = gs.cumulativeBags[oppTeam] ?: 0,
+                ewBidSummary = gs.teamBidSummary(oppTeam),
+                currentSpeed = uiState.gameSpeed,
+                isMuted = uiState.isMuted,
+                isLandscape = isLandscape,
+                onToggleSpeed = {
+                    val nextSpeed = when (uiState.gameSpeed) {
+                        GameSpeed.SLOW -> GameSpeed.NORMAL
+                        GameSpeed.NORMAL -> GameSpeed.INSTANT
+                        GameSpeed.INSTANT -> GameSpeed.SLOW
+                    }
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    viewModel.setGameSpeed(nextSpeed)
+                },
+                onToggleMute = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    viewModel.toggleMute()
+                },
+                onOpenSettings = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    showSettingsDialog = true
+                },
+                onOpenProfileStats = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    showProfileDialog = true
+                }
+            )
+
+            // Disconnected Friend Grace / Pause Banner (Friends-Only Online Tables)
+            if (uiState.isOnlineMatch && uiState.pausedReason != null) {
+                val isHost = uiState.onlineRoom?.hostSeat == viewerSeat
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xEE4A148C)),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 2.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val countdown = uiState.botTakeoverCountdownSeconds?.let { " (${it}s)" } ?: ""
+                        Text(
+                            text = "⏸ ${uiState.pausedReason}$countdown",
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        val pausedSeat = uiState.pausedForSeat
+                        if (isHost && pausedSeat != null) {
+                            Text(
+                                text = "Bot Takeover",
+                                color = GoldAccent,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color(0x55000000))
+                                    .clickable { viewModel.forceOnlineBotTakeover(pausedSeat) }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 2. Partner Seat (Top)
+            PlayerBadgeView(
+                position = topSeat,
+                cardCount = gs.cardCountFor(topSeat),
+                bid = gs.bids[topSeat],
+                tricksWon = gs.tricksWon[topSeat] ?: 0,
+                isTurn = gs.currentTurn == topSeat,
+                isCompact = isLandscape,
+                playerName = if (uiState.isOnlineMatch) "${gs.rawNameFor(topSeat)} (Top)" else gs.badgeNameFor(topSeat),
+                viewerSeat = viewerSeat,
+                modifier = Modifier.padding(top = if (isLandscape) 0.dp else 4.dp)
+            )
+
+            // 3. Center Table Area (Left, Trick Center, Right)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(horizontal = if (isLandscape) 16.dp else 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                // Left Opponent
+                PlayerBadgeView(
+                    position = leftSeat,
+                    cardCount = gs.cardCountFor(leftSeat),
+                    bid = gs.bids[leftSeat],
+                    tricksWon = gs.tricksWon[leftSeat] ?: 0,
+                    isTurn = gs.currentTurn == leftSeat,
+                    isCompact = true,
+                    playerName = if (uiState.isOnlineMatch) "${gs.rawNameFor(leftSeat)} (Left)" else gs.badgeNameFor(leftSeat),
+                    viewerSeat = viewerSeat,
+                    modifier = Modifier.align(Alignment.CenterStart)
+                )
+
+                // Active Trick Center (with trick winner dwell & sweep animation)
+                TrickCenterView(
+                    trick = gs.currentTrick,
+                    spadesBroken = gs.spadesBroken,
+                    trickWinner = uiState.trickWinner,
+                    isSweeping = uiState.isSweeping,
+                    playerNames = gs.playerNames,
+                    viewerSeat = viewerSeat,
+                    diameter = trickDiameter,
+                    cardWidth = trickCardWidth,
+                    cardHeight = trickCardHeight,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+
+                // Right Opponent
+                PlayerBadgeView(
+                    position = rightSeat,
+                    cardCount = gs.cardCountFor(rightSeat),
+                    bid = gs.bids[rightSeat],
+                    tricksWon = gs.tricksWon[rightSeat] ?: 0,
+                    isTurn = gs.currentTurn == rightSeat,
+                    isCompact = true,
+                    playerName = if (uiState.isOnlineMatch) "${gs.rawNameFor(rightSeat)} (Right)" else gs.badgeNameFor(rightSeat),
+                    viewerSeat = viewerSeat,
+                    modifier = Modifier.align(Alignment.CenterEnd)
+                )
+
+                // Toast Banner
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = uiState.toastMessage != null,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                ) {
+                    uiState.toastMessage?.let { msg ->
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = Color(0xEEB71C1C)),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        ) {
+                            Text(
+                                text = msg,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 4. South (Player) Information, Actions & Hand
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // TRAM ("The Rest Are Mine!") Auto-Claim in Solo, Private Advisory Only in Multiplayer
+                TramButton(
+                    visible = uiState.isTramAvailable || uiState.isTramAdvisoryVisible,
+                    isClaimEnabled = uiState.isTramAvailable,
+                    onClaimTram = { viewModel.claimTram() },
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+
+                // Turn Timer Popup (appears on active player turn when enabled or in multiplayer)
+                TurnTimerPopup(
+                    remainingSeconds = uiState.remainingTurnSeconds,
+                    totalSeconds = uiState.turnTimerTotalSeconds,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+
+                PlayerBadgeView(
+                    position = viewerSeat,
+                    cardCount = myHand.size,
+                    bid = gs.bids[viewerSeat],
+                    tricksWon = gs.tricksWon[viewerSeat] ?: 0,
+                    isTurn = gs.currentTurn == viewerSeat,
+                    isCompact = isLandscape,
+                    playerName = gs.rawNameFor(viewerSeat),
+                    viewerSeat = viewerSeat,
+                    modifier = Modifier.padding(bottom = if (isLandscape) 2.dp else 4.dp)
+                )
+
+                // Bidding Controls (with Blind Nil unseen prompt, explicit Place Bid confirmation, and mode rules)
+                if (gs.phase == GamePhase.BIDDING && gs.currentTurn == viewerSeat) {
+                    BiddingBar(
+                        suggestedBid = uiState.suggestedBid,
+                        gameMode = gs.gameMode,
+                        legalBids = uiState.legalBids,
+                        isBlindNilAvailable = uiState.isBlindNilAvailable,
+                        areCardsFaceUp = uiState.areHumanCardsFaceUp,
+                        onRevealHand = { viewModel.revealHandForBidding() },
+                        onBidSelected = {
+                            viewModel.onBidSelected(it)
+                        }
+                    )
+                }
+
+                // Player's Interactive Hand (Face-down while eligible for Blind Nil before looking)
+                PlayerHandView(
+                    cards = myHand,
+                    legalCards = uiState.legalCards,
+                    selectedCard = uiState.selectedCard,
+                    isMyTurn = gs.phase == GamePhase.PLAYING && gs.currentTurn == viewerSeat,
+                    isFaceUp = uiState.areHumanCardsFaceUp,
+                    cardWidth = handCardWidth,
+                    cardHeight = handCardHeight,
+                    onCardClicked = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        viewModel.onCardClicked(it)
+                    },
+                    onCardDragPlayed = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        viewModel.playCardDirectly(it)
+                    }
+                )
+
+                Spacer(modifier = Modifier.height(if (isLandscape) 2.dp else 6.dp))
+            }
+        }
+
+        // 5. Round End / Game Over Score Sheet Modal
+        if (gs.phase == GamePhase.ROUND_ENDED || gs.phase == GamePhase.GAME_OVER) {
+            gs.roundSummary?.let { summary ->
+                ScoreSheetModal(
+                    roundSummary = summary,
+                    isGameOver = gs.phase == GamePhase.GAME_OVER,
+                    winningTeam = gs.winningTeam,
+                    playerNames = gs.playerNames,
+                    targetWinningScore = gs.targetWinningScore,
+                    isFirstHandBoston = gs.isFirstHandBoston,
+                    rematchLabel = if (uiState.isOnlineMatch) "NEW MATCH (SAME CREW)" else "REMATCH",
+                    isRematchEnabled = !uiState.isOnlineMatch || uiState.onlineRoom?.hostSeat == viewerSeat,
+                    onNextRound = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        viewModel.startNewRound()
+                    },
+                    onNewGame = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        viewModel.rematch()
+                    },
+                    onReturnToLobby = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        viewModel.openLobby()
+                    },
+                    onCleanExit = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        viewModel.prepareCleanExit()
+                        (context as? Activity)?.finishAndRemoveTask()
+                    }
+                )
+            }
+        }
+
+        // 6. Game Mode & Difficulty Settings Dialog
+        if (showSettingsDialog) {
+            GameSettingsDialog(
+                currentMode = gs.gameMode,
+                currentDifficulty = gs.aiDifficulty,
+                targetWinningScore = gs.targetWinningScore,
+                matchPlayMode = gs.matchPlayMode,
+                turnTimerEnabledInSolo = gs.turnTimerEnabledInSolo,
+                turnTimerDurationSeconds = gs.turnTimerDurationSeconds,
+                isMuted = uiState.isMuted,
+                onModeSelected = { mode ->
+                    viewModel.setGameMode(mode)
+                },
+                onDifficultySelected = { diff ->
+                    viewModel.setAiDifficulty(diff)
+                },
+                onTargetWinningScoreSelected = { score ->
+                    viewModel.setTargetWinningScore(score)
+                },
+                onToggleSoloTimer = { enabled ->
+                    viewModel.setTurnTimerEnabledInSolo(enabled)
+                },
+                onTimerDurationSelected = { seconds ->
+                    viewModel.setTurnTimerDuration(seconds)
+                },
+                onToggleMute = {
+                    viewModel.toggleMute()
+                },
+                onOpenLobby = {
+                    viewModel.openLobby()
+                },
+                onDismiss = {
+                    showSettingsDialog = false
+                }
+            )
+        }
+
+        // 7. Player Profile & Career Stats Dialog
+        if (showProfileDialog) {
+            ProfileStatsDialog(
+                session = uiState.activeSession,
+                onSwitchProfileOrLobby = {
+                    viewModel.openLobby()
+                },
+                onDeleteProfile = { profileId, pin ->
+                    viewModel.deleteProfile(profileId, pin)
+                },
+                onDismiss = {
+                    showProfileDialog = false
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun TopScoreHeader(
+    round: Int,
+    targetWinningScore: Int,
+    gameMode: GameMode,
+    nsScore: Int,
+    nsBags: Int,
+    nsBidSummary: String,
+    ewScore: Int,
+    ewBags: Int,
+    ewBidSummary: String,
+    currentSpeed: GameSpeed,
+    isMuted: Boolean,
+    isLandscape: Boolean,
+    onToggleSpeed: () -> Unit,
+    onToggleMute: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenProfileStats: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = if (isLandscape) 2.dp else 4.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xCC06231B)),
+        shape = RoundedCornerShape(10.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = if (isLandscape) 4.dp else 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // North / South (You) + 10-Segment Bag Meter
+            Column(horizontalAlignment = Alignment.Start) {
+                Text(text = "US (Top / Bottom)", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = GoldAccent)
+                if (isLandscape) {
+                    Text(text = "$nsScore pts • $nsBidSummary", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                } else {
+                    Text(text = "$nsScore pts", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(text = nsBidSummary, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF80DEEA))
+                }
+                BagMeterView(bags = nsBags, label = "Bags")
+            }
+
+            // Center: Mode Badge, Round, Speed, Mute & Settings
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(text = "SPADES", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = GoldAccent)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Color(0xFF2E7D32))
+                            .clickable { onOpenSettings() }
+                            .padding(horizontal = 4.dp, vertical = 1.dp)
+                    ) {
+                        Text(
+                            text = gameMode.displayName.uppercase(),
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.padding(top = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text(text = "R$round • /${targetWinningScore}", fontSize = 8.5.sp, color = Color.LightGray)
+
+                    // Speed Pill
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0xFF1B4D3E))
+                            .clickable { onToggleSpeed() }
+                            .padding(horizontal = 5.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = currentSpeed.label,
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = GoldAccent
+                        )
+                    }
+
+                    // Sound Toggle Pill
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0xFF1B4D3E))
+                            .clickable { onToggleMute() }
+                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = if (isMuted) "🔇" else "🔊",
+                            fontSize = 9.sp
+                        )
+                    }
+
+                    // Settings Button
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0xFF1B4D3E))
+                            .clickable { onOpenSettings() }
+                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = "⚙️",
+                            fontSize = 9.sp
+                        )
+                    }
+
+                    // Profile & Stats Button
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0xFF1B4D3E))
+                            .clickable { onOpenProfileStats() }
+                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = "👤",
+                            fontSize = 9.sp
+                        )
+                    }
+                }
+            }
+
+            // East / West (Them) + 10-Segment Bag Meter
+            Column(horizontalAlignment = Alignment.End) {
+                Text(text = "THEM (Left / Right)", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.LightGray)
+                if (isLandscape) {
+                    Text(text = "$ewScore pts • $ewBidSummary", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                } else {
+                    Text(text = "$ewScore pts", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(text = ewBidSummary, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF80DEEA))
+                }
+                BagMeterView(bags = ewBags, label = "Bags")
+            }
+        }
+    }
+}
