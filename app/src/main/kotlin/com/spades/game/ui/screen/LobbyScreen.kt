@@ -71,6 +71,7 @@ import com.spades.game.ui.components.SpadesVectors
 import com.spades.game.ui.theme.EmeraldFelt
 import com.spades.game.ui.theme.EmeraldFeltDark
 import com.spades.game.ui.theme.GoldAccent
+import com.spades.game.ui.theme.TableTheme
 
 private enum class LobbyTab {
     PROFILES,
@@ -87,6 +88,7 @@ fun LobbyScreen(
     cutthroatBagLimit: Int = ScoreCalculator.BAG_PENALTY_THRESHOLD,
     initialDifficulty: AiDifficulty,
     targetWinningScore: Int = ScoreCalculator.WINNING_SCORE,
+    tableTheme: TableTheme = TableTheme.CLASSIC_WOOD,
     matchPlayMode: MatchPlayMode = MatchPlayMode.SOLO_AI,
     turnTimerEnabledInSolo: Boolean = false,
     turnTimerDurationSeconds: Int = 15,
@@ -123,6 +125,7 @@ fun LobbyScreen(
     onJokerModeSelected: (JokerMode) -> Unit = {},
     onCutthroatBagLimitSelected: (Int) -> Unit = {},
     onTargetWinningScoreSelected: (Int) -> Unit = {},
+    onTableThemeSelected: (TableTheme) -> Unit = {},
     onToggleSoloTimer: (Boolean) -> Unit = {},
     onTimerDurationSelected: (Int) -> Unit = {},
     onClearError: () -> Unit,
@@ -1204,6 +1207,38 @@ fun LobbyScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
+                    // Table Theme Selection (Classic Wood, Casino Royal, Steel Lounge)
+                    Text(
+                        text = "TABLE THEME",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.LightGray
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        TableTheme.entries.forEach { theme ->
+                            ChoicePill(
+                                label = theme.displayName,
+                                selected = theme == tableTheme,
+                                onClick = { onTableThemeSelected(theme) },
+                                fontSizeSp = 10f,
+                                horizontalPaddingDp = 6f,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                    Text(
+                        text = tableTheme.description,
+                        fontSize = 9.5.sp,
+                        color = Color.LightGray.copy(alpha = 0.85f),
+                        modifier = Modifier.padding(top = 3.dp)
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
                     // Turn Timer Setup (Optional in Solo, Auto-ON in Local & Online Multiplayer)
                     val isMultiplayer = matchPlayMode.isMultiplayer
                     val timerEffective = isMultiplayer || turnTimerEnabledInSolo
@@ -1454,7 +1489,9 @@ private fun ChoicePill(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    fontSizeSp: Float = 11.5f,
+    horizontalPaddingDp: Float = 10f
 ) {
     Box(
         modifier = modifier
@@ -1462,13 +1499,14 @@ private fun ChoicePill(
             .clip(RoundedCornerShape(8.dp))
             .background(if (selected) GoldAccent else Color(0x33FFFFFF))
             .clickable { onClick() }
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = horizontalPaddingDp.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
-            fontSize = 11.5.sp,
+            fontSize = fontSizeSp.sp,
             fontWeight = FontWeight.Bold,
+            maxLines = 1,
             color = if (selected) Color(0xFF111111) else Color.White
         )
     }
