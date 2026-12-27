@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -144,10 +145,10 @@ fun BiddingBar(
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .height(40.dp)
+                            .heightIn(min = 48.dp)
                     ) {
                         Text(
-                            text = "🫣 BLIND NIL (±200)",
+                            text = "BLIND NIL (±200)",
                             fontWeight = FontWeight.Black,
                             fontSize = 11.sp
                         )
@@ -162,10 +163,10 @@ fun BiddingBar(
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .height(40.dp)
+                            .heightIn(min = 48.dp)
                     ) {
                         Text(
-                            text = "👁️ LOOK AT CARDS",
+                            text = "LOOK AT CARDS",
                             color = GoldAccent,
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.sp
@@ -260,7 +261,7 @@ fun BiddingBar(
                                 isSelected = stagedBid is Bid.Regular && (stagedBid as Bid.Regular).tricks == b,
                                 isSuggested = b == suggestedBid,
                                 isEnabled = isNumLegal,
-                                size = 36.dp,
+                                size = 40.dp,
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     stagedBid = Bid.Regular(b)
@@ -282,7 +283,7 @@ fun BiddingBar(
                                 isSelected = stagedBid is Bid.Regular && (stagedBid as Bid.Regular).tricks == b,
                                 isSuggested = b == suggestedBid,
                                 isEnabled = isNumLegal,
-                                size = 36.dp,
+                                size = 40.dp,
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     stagedBid = Bid.Regular(b)
@@ -293,7 +294,7 @@ fun BiddingBar(
                 }
             }
 
-            // Confirm "Place Bid" Button
+            // Confirm "Place Bid" Button (48dp accessible touch height)
             Button(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -307,7 +308,7 @@ fun BiddingBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 8.dp)
-                    .height(38.dp)
+                    .height(48.dp)
             ) {
                 val bidLabel = when (val b = stagedBid) {
                     is Bid.Nil -> "PLACE BID: NIL (0 Tricks)"

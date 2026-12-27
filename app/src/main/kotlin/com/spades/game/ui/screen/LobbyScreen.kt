@@ -8,13 +8,18 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -24,6 +29,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -38,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -60,6 +67,7 @@ import com.spades.game.core.state.MatchPlayMode
 import com.spades.game.core.state.SavedMatchSnapshot
 import com.spades.game.data.OnlineSessionCredentials
 import com.spades.game.ui.components.ProfileStatsDialog
+import com.spades.game.ui.components.SpadesVectors
 import com.spades.game.ui.theme.EmeraldFelt
 import com.spades.game.ui.theme.EmeraldFeltDark
 import com.spades.game.ui.theme.GoldAccent
@@ -171,8 +179,11 @@ fun LobbyScreen(
     var firstHandBostonRule by remember { mutableStateOf(true) }
     var disconnectPolicy by remember { mutableStateOf(DisconnectPolicy.AUTO_BOT_60S) }
 
-    // Stats preview dialog
+    // Stats preview dialog & compact profile switcher state
     var showStatsDialog by remember { mutableStateOf(false) }
+    var showProfilesExpanded by remember(activeSession) {
+        mutableStateOf(activeSession !is ActiveSession.SignedIn)
+    }
 
     Box(
         modifier = modifier
@@ -180,74 +191,108 @@ fun LobbyScreen(
             .background(Brush.radialGradient(colors = listOf(EmeraldFelt, EmeraldFeltDark), radius = 1200f))
             .statusBarsPadding()
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = "♠ HOLLAHARD SPADES ♠",
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Black,
-                color = GoldAccent
-            )
-            Text(
-                text = "Player Profile & Match Setup",
-                fontSize = 12.sp,
-                color = Color.LightGray
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Active Session Banner
-            if (activeSession is ActiveSession.SignedIn) {
-                val p = activeSession.profile
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xCC06231B)),
-                    border = BorderStroke(1.5.dp, GoldAccent)
+        Column(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Icon(
+                        imageVector = SpadesVectors.Spade,
+                        contentDescription = null,
+                        tint = Color(0xFF66BB6A),
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "HOLLAHARD SPADES",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Black,
+                        color = GoldAccent
+                    )
+                    Icon(
+                        imageVector = SpadesVectors.Spade,
+                        contentDescription = null,
+                        tint = Color(0xFF66BB6A),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Text(
+                    text = "Player Profile & Match Setup",
+                    fontSize = 11.5.sp,
+                    color = Color.LightGray
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Unified Compact Profile Header (merges Signed-in banner + Profile Switcher to save ~110dp)
+                if (activeSession is ActiveSession.SignedIn) {
+                    val p = activeSession.profile
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xCC06231B)),
+                        border = BorderStroke(1.5.dp, GoldAccent)
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Signed in: ${p.username}",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = GoldAccent
-                            )
-                            Text(
-                                text = "${p.stats.gamesWon}W - ${p.stats.gamesLost}L • ${p.stats.winRatePercent}% Win Rate",
-                                fontSize = 11.sp,
-                                color = Color.LightGray
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OutlinedButton(
-                                onClick = { showStatsDialog = true },
-                                border = BorderStroke(1.dp, GoldAccent)
-                            ) {
-                                Text("Stats", color = GoldAccent, fontSize = 11.sp)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = p.username,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = GoldAccent
+                                )
+                                Text(
+                                    text = "${p.stats.gamesWon}W-${p.stats.gamesLost}L (${p.stats.winRatePercent}%) • AI ${p.partnerModel.syncPercent}%",
+                                    fontSize = 10.5.sp,
+                                    color = Color.LightGray
+                                )
                             }
-                            OutlinedButton(
-                                onClick = onSignOut,
-                                border = BorderStroke(1.dp, Color.Gray)
-                            ) {
-                                Text("Sign Out", color = Color.LightGray, fontSize = 11.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = { showStatsDialog = true },
+                                    border = BorderStroke(1.dp, GoldAccent),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    modifier = Modifier.heightIn(min = 40.dp)
+                                ) {
+                                    Text("Stats", color = GoldAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        if (selectedTab != LobbyTab.PROFILES) {
+                                            selectedTab = LobbyTab.PROFILES
+                                            showProfilesExpanded = true
+                                        } else {
+                                            showProfilesExpanded = !showProfilesExpanded
+                                        }
+                                    },
+                                    border = BorderStroke(1.dp, Color.Gray),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    modifier = Modifier.heightIn(min = 40.dp)
+                                ) {
+                                    Text(
+                                        text = if (showProfilesExpanded && selectedTab == LobbyTab.PROFILES) "Hide ▲" else "Switch ▾",
+                                        color = Color.LightGray,
+                                        fontSize = 11.sp
+                                    )
+                                }
                             }
                         }
                     }
+                    Spacer(modifier = Modifier.height(10.dp))
                 }
-                Spacer(modifier = Modifier.height(12.dp))
-            }
 
             // Resumable Interrupted Match Banner (if user closed mid-hand)
             if (resumableMatch != null) {
@@ -317,17 +362,18 @@ fun LobbyScreen(
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
-            // Tab Selector: Local Profile vs Online Play vs Guest
+            // Tab Selector: Compact Monochrome Vector Tabs (42dp height)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
                     .background(Color(0x66000000))
                     .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 LobbyTabButton(
-                    label = "🔐 Local",
+                    label = "Local",
+                    icon = SpadesVectors.Lock,
                     selected = selectedTab == LobbyTab.PROFILES,
                     onClick = {
                         selectedTab = LobbyTab.PROFILES
@@ -338,7 +384,8 @@ fun LobbyScreen(
                     modifier = Modifier.weight(1f)
                 )
                 LobbyTabButton(
-                    label = "🤝 Friends",
+                    label = "Friends",
+                    icon = SpadesVectors.Friends,
                     selected = selectedTab == LobbyTab.ONLINE,
                     onClick = {
                         selectedTab = LobbyTab.ONLINE
@@ -349,7 +396,8 @@ fun LobbyScreen(
                     modifier = Modifier.weight(1f)
                 )
                 LobbyTabButton(
-                    label = "🎲 Guest",
+                    label = "Guest",
+                    icon = SpadesVectors.GuestDice,
                     selected = selectedTab == LobbyTab.GUEST,
                     onClick = {
                         selectedTab = LobbyTab.GUEST
@@ -361,7 +409,7 @@ fun LobbyScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -385,15 +433,33 @@ fun LobbyScreen(
                     }
 
                     if (selectedTab == LobbyTab.PROFILES) {
-                        // Saved Profiles List
-                        if (savedProfiles.isNotEmpty()) {
-                            Text(
-                                text = "SAVED PROFILES",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.LightGray
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
+                        // Saved Profiles List (collapsible when already signed in to avoid duplicate cards)
+                        if (savedProfiles.isNotEmpty() && showProfilesExpanded) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "SAVED PROFILES",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.LightGray
+                                )
+                                if (activeSession is ActiveSession.SignedIn) {
+                                    Text(
+                                        text = "Sign Out",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFFFF8A80),
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .clickable { onSignOut() }
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
 
                             savedProfiles.forEach { profile ->
                                 val isActive = (activeSession as? ActiveSession.SignedIn)?.profile?.id == profile.id
@@ -574,7 +640,7 @@ fun LobbyScreen(
                         HorizontalDivider(color = Color(0x22FFFFFF))
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Switch to 🤝 Friends to host an invite-only private table or join via invite link!",
+                            text = "Switch to Friends to host an invite-only private table or join via invite link!",
                             fontSize = 10.5.sp,
                             color = Color(0xFF80CBC4)
                         )
@@ -1022,7 +1088,7 @@ fun LobbyScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         GameMode.entries.forEach { mode ->
                             val selected = mode == selectedMode
@@ -1045,7 +1111,7 @@ fun LobbyScreen(
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         JokerMode.entries.forEach { jm ->
                             ChoicePill(
@@ -1101,7 +1167,7 @@ fun LobbyScreen(
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         AiDifficulty.entries.forEach { diff ->
                             ChoicePill(
@@ -1124,7 +1190,7 @@ fun LobbyScreen(
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         ScoreCalculator.TARGET_SCORE_OPTIONS.forEach { target ->
                             ChoicePill(
@@ -1198,39 +1264,48 @@ fun LobbyScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(6.dp))
+            }
 
-            // Primary Start Match CTA
-            Button(
-                onClick = {
-                    if (selectedTab == LobbyTab.GUEST) {
-                        onPlayAsGuest(guestNameInput)
-                        onStartMatch(selectedMode, selectedDifficulty)
-                    } else {
-                        if (activeSession is ActiveSession.SignedIn) {
-                            onStartMatch(selectedMode, selectedDifficulty)
-                        } else {
-                            localValidationError = "Sign in to a profile, create one, or switch to Play as Guest."
-                        }
-                    }
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = GoldAccent),
-                shape = RoundedCornerShape(14.dp),
+            // Bottom-Pinned Primary CTA (stays above bottom gesture bar on 6.1" & S26 Ultra)
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp)
+                    .background(EmeraldFeltDark.copy(alpha = 0.94f))
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
-                val ctaName = if (selectedTab == LobbyTab.GUEST) {
-                    guestNameInput.trim().ifBlank { "Guest" }
-                } else {
-                    (activeSession as? ActiveSession.SignedIn)?.profile?.username ?: "Select Profile"
+                Button(
+                    onClick = {
+                        if (selectedTab == LobbyTab.GUEST) {
+                            onPlayAsGuest(guestNameInput)
+                            onStartMatch(selectedMode, selectedDifficulty)
+                        } else {
+                            if (activeSession is ActiveSession.SignedIn) {
+                                onStartMatch(selectedMode, selectedDifficulty)
+                            } else {
+                                localValidationError = "Sign in to a profile, create one, or switch to Play as Guest."
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = GoldAccent),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                ) {
+                    val ctaName = if (selectedTab == LobbyTab.GUEST) {
+                        guestNameInput.trim().ifBlank { "Guest" }
+                    } else {
+                        (activeSession as? ActiveSession.SignedIn)?.profile?.username ?: "Select Profile"
+                    }
+                    Text(
+                        text = "DEAL CARDS AS ${ctaName.uppercase()}",
+                        color = Color(0xFF111111),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Black
+                    )
                 }
-                Text(
-                    text = "DEAL CARDS AS ${ctaName.uppercase()}",
-                    color = Color.Black,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Black
-                )
             }
         }
 
@@ -1338,24 +1413,39 @@ fun LobbyScreen(
 @Composable
 private fun LobbyTabButton(
     label: String,
+    icon: ImageVector,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val contentColor = if (selected) Color(0xFF111111) else Color.White
     Box(
         modifier = modifier
+            .heightIn(min = 42.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(if (selected) GoldAccent else Color.Transparent)
             .clickable { onClick() }
-            .padding(vertical = 8.dp),
+            .padding(vertical = 8.dp, horizontal = 6.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = label,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            color = if (selected) Color.Black else Color.White
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(15.dp)
+            )
+            Spacer(modifier = Modifier.width(5.dp))
+            Text(
+                text = label,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = contentColor
+            )
+        }
     }
 }
 
@@ -1368,17 +1458,18 @@ private fun ChoicePill(
 ) {
     Box(
         modifier = modifier
+            .heightIn(min = 44.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(if (selected) GoldAccent else Color(0x33FFFFFF))
             .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
-            fontSize = 12.sp,
+            fontSize = 11.5.sp,
             fontWeight = FontWeight.Bold,
-            color = if (selected) Color.Black else Color.White
+            color = if (selected) Color(0xFF111111) else Color.White
         )
     }
 }
