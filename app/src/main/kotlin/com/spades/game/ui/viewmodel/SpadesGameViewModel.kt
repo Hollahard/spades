@@ -98,6 +98,7 @@ data class SpadesUiState(
     val toastMessage: String? = null,
     val trickWinner: PlayerPosition? = null,
     val isSweeping: Boolean = false,
+    val isShuffling: Boolean = false,
     val remainingTurnSeconds: Int? = null,
     val turnTimerTotalSeconds: Int = 15,
     val mySeat: PlayerPosition = PlayerPosition.SOUTH,
@@ -147,6 +148,7 @@ class SpadesGameViewModel(
     val uiState: StateFlow<SpadesUiState> = _uiState.asStateFlow()
 
     private var botJob: Job? = null
+    private var shuffleJob: Job? = null
     private var toastJob: Job? = null
     private var turnTimerJob: Job? = null
     private var activeTurnKey: String? = null
@@ -880,7 +882,7 @@ class SpadesGameViewModel(
         )
         soundManager?.playShuffle()
         syncState()
-        triggerBotTurnsIfNeeded()
+        playShuffleThenContinue { triggerBotTurnsIfNeeded() }
     }
 
     /**
@@ -900,7 +902,7 @@ class SpadesGameViewModel(
         engine.rematch()
         soundManager?.playShuffle()
         syncState()
-        triggerBotTurnsIfNeeded()
+        playShuffleThenContinue { triggerBotTurnsIfNeeded() }
     }
 
     fun startNewRound() {
@@ -914,7 +916,22 @@ class SpadesGameViewModel(
         engine.startNewRound()
         soundManager?.playShuffle()
         syncState()
-        triggerBotTurnsIfNeeded()
+        playShuffleThenContinue { triggerBotTurnsIfNeeded() }
+    }
+
+    private fun playShuffleThenContinue(onFinished: () -> Unit) {
+        shuffleJob?.cancel()
+        if (currentSpeed == GameSpeed.INSTANT) {
+            _uiState.update { it.copy(isShuffling = false) }
+            onFinished()
+            return
+        }
+        _uiState.update { it.copy(isShuffling = true) }
+        shuffleJob = viewModelScope.launch {
+            delay(1150L)
+            _uiState.update { it.copy(isShuffling = false) }
+            onFinished()
+        }
     }
 
     fun revealHandForBidding() {

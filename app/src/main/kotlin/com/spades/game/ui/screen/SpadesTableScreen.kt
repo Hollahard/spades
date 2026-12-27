@@ -54,6 +54,7 @@ import com.spades.game.core.state.GamePhase
 import com.spades.game.ui.audio.SoundManager
 import com.spades.game.ui.components.BagMeterView
 import com.spades.game.ui.components.BiddingBar
+import com.spades.game.ui.components.DeckShuffleOverlay
 import com.spades.game.ui.components.GameSettingsDialog
 import com.spades.game.ui.components.PlayerBadgeView
 import com.spades.game.ui.components.PlayerHandView
@@ -426,6 +427,12 @@ fun SpadesTableScreen(
                     cutthroatScore = gs.playerScores[rightSeat],
                     cutthroatBags = gs.playerBags[rightSeat],
                     modifier = Modifier.align(Alignment.CenterEnd)
+                )
+
+                // Animated riffle deck-shuffle overlay centered over the table between hands
+                DeckShuffleOverlay(
+                    isShuffling = uiState.isShuffling,
+                    modifier = Modifier.align(Alignment.Center)
                 )
 
                 // Toast Banner
