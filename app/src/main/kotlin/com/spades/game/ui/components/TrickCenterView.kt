@@ -7,17 +7,24 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -78,46 +85,68 @@ fun TrickCenterView(
     }
     val sweepAlpha = (1f - sweepProgress).coerceIn(0f, 1f)
 
-    Box(
-        modifier = modifier
-            .size(diameter)
-            .background(FeltAccent.copy(alpha = 0.45f), shape = CircleShape)
-            .border(
-                1.5.dp,
-                if (trickWinner != null) GoldAccent.copy(alpha = 0.7f) else Color(0x33FFFFFF),
-                shape = CircleShape
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        val leadSuit = trick.leadSuit
-        val statusText = when {
-            trickWinner != null -> {
-                val winnerName = playerNames[trickWinner] ?: when (trickWinner) {
-                    viewerSeat -> "You"
-                    topSeat -> "Partner"
-                    leftSeat -> "Left"
-                    rightSeat -> "Right"
-                    else -> trickWinner.displayName
-                }
-                when {
-                    trickWinner == viewerSeat || winnerName.equals("You", ignoreCase = true) -> "★ You Take Trick!"
-                    !isCutthroat && trickWinner.team == viewerSeat.team -> "★ $winnerName Takes Trick!"
-                    else -> "$winnerName Takes Trick"
-                }
+    val leadSuit = trick.leadSuit
+    val statusText = when {
+        trickWinner != null -> {
+            val winnerName = playerNames[trickWinner] ?: when (trickWinner) {
+                viewerSeat -> "You"
+                topSeat -> "Partner"
+                leftSeat -> "Left"
+                rightSeat -> "Right"
+                else -> trickWinner.displayName
             }
-            leadSuit != null -> "Lead: ${leadSuit.symbol}"
-            spadesBroken -> "♠ Broken"
-            else -> "Trick #${trick.trickNumber}"
+            when {
+                trickWinner == viewerSeat || winnerName.equals("You", ignoreCase = true) -> "★ You Take Book!"
+                !isCutthroat && trickWinner.team == viewerSeat.team -> "★ $winnerName Takes Book!"
+                else -> "$winnerName Takes Book"
+            }
+        }
+        leadSuit != null -> "Lead: ${leadSuit.symbol}"
+        spadesBroken -> "♠ Broken"
+        else -> "Book #${trick.trickNumber}"
+    }
+
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        // Book/Lead announcement placed cleanly ABOVE the circular table so cards never cover it
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(if (trickWinner != null) Color(0xDD06231B) else Color(0x7706231B))
+                .then(
+                    if (trickWinner != null) {
+                        Modifier.border(1.2.dp, GoldAccent, RoundedCornerShape(10.dp))
+                    } else {
+                        Modifier.border(0.8.dp, Color(0x33FFFFFF), RoundedCornerShape(10.dp))
+                    }
+                )
+                .padding(horizontal = 12.dp, vertical = 4.dp)
+        ) {
+            Text(
+                text = statusText,
+                color = if (trickWinner != null) GoldAccent else Color.White.copy(alpha = 0.85f),
+                fontSize = if (diameter < 180.dp) 11.sp else 12.5.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
         }
 
-        Text(
-            text = statusText,
-            color = if (trickWinner != null) GoldAccent else Color.White.copy(alpha = 0.35f),
-            fontSize = if (diameter < 180.dp) 10.sp else 12.sp,
-            fontWeight = FontWeight.Bold
-        )
+        Spacer(modifier = Modifier.height(8.dp))
 
-        val winningPlay = if (trick.isComplete) TrickResolver.resolveWinner(trick, jokerMode) else null
+        Box(
+            modifier = Modifier
+                .size(diameter)
+                .background(FeltAccent.copy(alpha = 0.45f), shape = CircleShape)
+                .border(
+                    1.5.dp,
+                    if (trickWinner != null) GoldAccent.copy(alpha = 0.7f) else Color(0x33FFFFFF),
+                    shape = CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            val winningPlay = if (trick.isComplete) TrickResolver.resolveWinner(trick, jokerMode) else null
 
         Box(
             modifier = Modifier
@@ -187,6 +216,7 @@ fun TrickCenterView(
                         .offset(x = -cardMargin)
                 )
             }
+        }
         }
     }
 }

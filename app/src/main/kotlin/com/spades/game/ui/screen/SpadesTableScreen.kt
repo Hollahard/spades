@@ -160,10 +160,10 @@ fun SpadesTableScreen(
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-    // Adaptive sizing for Portrait vs Landscape
-    val trickDiameter = if (isLandscape) 150.dp else 180.dp
-    val trickCardWidth = if (isLandscape) 36.dp else 46.dp
-    val trickCardHeight = if (isLandscape) 50.dp else 64.dp
+    // Adaptive sizing expanding center trick table cleanly between Left/Right badges
+    val trickDiameter = if (isLandscape) 160.dp else (configuration.screenWidthDp - 184).coerceIn(190, 224).dp
+    val trickCardWidth = if (isLandscape) 38.dp else 52.dp
+    val trickCardHeight = if (isLandscape) 54.dp else 72.dp
     val handCardWidth = if (isLandscape) 46.dp else 56.dp
     val handCardHeight = if (isLandscape) 68.dp else 86.dp
 
@@ -664,26 +664,25 @@ private fun TopScoreHeader(
                             color = Color.White
                         )
                     }
+                    Text(text = "R$round • /${targetWinningScore}", fontSize = 9.5.sp, color = Color.LightGray)
                 }
 
                 Row(
-                    modifier = Modifier.padding(top = 2.dp),
+                    modifier = Modifier.padding(top = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(text = "R$round • /${targetWinningScore}", fontSize = 8.5.sp, color = Color.LightGray)
-
                     // Speed Pill
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(7.dp))
                             .background(Color(0xFF1B4D3E))
                             .clickable { onToggleSpeed() }
-                            .padding(horizontal = 5.dp, vertical = 2.dp)
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Text(
                             text = currentSpeed.label,
-                            fontSize = 8.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = GoldAccent
                         )
@@ -692,42 +691,42 @@ private fun TopScoreHeader(
                     // Sound Toggle Pill
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(7.dp))
                             .background(Color(0xFF1B4D3E))
                             .clickable { onToggleMute() }
-                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                            .padding(horizontal = 7.dp, vertical = 4.dp)
                     ) {
                         Text(
                             text = if (isMuted) "🔇" else "🔊",
-                            fontSize = 9.sp
+                            fontSize = 13.5.sp
                         )
                     }
 
                     // Settings Button
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(7.dp))
                             .background(Color(0xFF1B4D3E))
                             .clickable { onOpenSettings() }
-                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                            .padding(horizontal = 7.dp, vertical = 4.dp)
                     ) {
                         Text(
                             text = "⚙️",
-                            fontSize = 9.sp
+                            fontSize = 13.5.sp
                         )
                     }
 
                     // Profile & Stats Button
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(7.dp))
                             .background(Color(0xFF1B4D3E))
                             .clickable { onOpenProfileStats() }
-                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                            .padding(horizontal = 7.dp, vertical = 4.dp)
                     ) {
                         Text(
                             text = "👤",
-                            fontSize = 9.sp
+                            fontSize = 13.5.sp
                         )
                     }
                 }
