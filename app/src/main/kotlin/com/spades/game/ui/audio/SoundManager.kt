@@ -50,7 +50,6 @@ class SoundManager(
                     soundIds[SoundEffect.PLAY_CARD_5] = pool.load(ctx, R.raw.playcard5, 1)
                     soundIds[SoundEffect.TRICK_CLEAR] = pool.load(ctx, R.raw.trick_clear, 1)
                     soundIds[SoundEffect.SPADES_BROKEN] = pool.load(ctx, R.raw.spades_broken, 1)
-                    soundIds[SoundEffect.YOUR_TURN] = pool.load(ctx, R.raw.your_turn, 1)
                 } catch (_: Throwable) {
                     // Ignore on non-Android or missing resource environments
                 }
@@ -62,7 +61,6 @@ class SoundManager(
     fun playSlide() = play(SoundEffect.SLIDE, volume = 0.7f)
     fun playTrickClear() = play(SoundEffect.TRICK_CLEAR, volume = 0.8f)
     fun playSpadesBroken() = play(SoundEffect.SPADES_BROKEN, volume = 0.9f)
-    fun playYourTurn() = play(SoundEffect.YOUR_TURN, volume = 0.75f)
     fun speakTableTalk(line: String) {
         if (!isMuted) {
             voiceBiteManager.speak(line)
@@ -109,7 +107,6 @@ class SoundManager(
         PLAY_CARD_4,
         PLAY_CARD_5,
         TRICK_CLEAR,
-        SPADES_BROKEN,
-        YOUR_TURN
+        SPADES_BROKEN
     }
 }

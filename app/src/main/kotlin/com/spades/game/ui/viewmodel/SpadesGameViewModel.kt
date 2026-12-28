@@ -585,10 +585,6 @@ class SpadesGameViewModel(
 
         val trickWinner = if (isTrickComplete) TrickResolver.resolveWinner(gs.currentTrick, gs.jokerMode).player else null
         val prevTrick = _uiState.value.gameState.currentTrick
-        val wasHuman = _uiState.value.isHumanTurn
-        if (!wasHuman && isHuman) {
-            soundManager?.playYourTurn()
-        }
         if (gs.phase == GamePhase.PLAYING &&
             gs.roundNumber == _uiState.value.gameState.roundNumber &&
             gs.currentTrick.trickNumber == prevTrick.trickNumber &&
@@ -1334,11 +1330,6 @@ class SpadesGameViewModel(
         val showTramAdvisory = !isTrickComplete &&
             gs.matchPlayMode.isMultiplayer &&
             TramCalculator.hasGuaranteedRest(gs, Team.NORTH_SOUTH)
-        val wasHuman = _uiState.value.isHumanTurn
-
-        if (!wasHuman && isHuman) {
-            soundManager?.playYourTurn()
-        }
 
         _uiState.update {
             it.copy(
