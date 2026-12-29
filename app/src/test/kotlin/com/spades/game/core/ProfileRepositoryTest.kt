@@ -6,7 +6,6 @@ import com.spades.game.core.profile.AuthResult
 import com.spades.game.core.profile.InMemoryProfileRepository
 import com.spades.game.core.profile.MatchResultRecord
 import com.spades.game.core.profile.PartnerRoundObservation
-import com.spades.game.core.profile.PinHasher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

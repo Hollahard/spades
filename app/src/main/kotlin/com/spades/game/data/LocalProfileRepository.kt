@@ -9,7 +9,6 @@ import com.spades.game.core.profile.AuthResult
 import com.spades.game.core.profile.MatchResultRecord
 import com.spades.game.core.profile.PartnerPlaystyleModel
 import com.spades.game.core.profile.PartnerRoundObservation
-import com.spades.game.core.profile.PinHasher
 import com.spades.game.core.profile.PlayerProfile
 import com.spades.game.core.profile.ProfileRepository
 import com.spades.game.core.profile.ProfileStats

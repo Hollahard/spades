@@ -1,35 +1,21 @@
 package com.spades.game.core.profile
 
 import com.spades.game.core.model.GameMode
-import java.security.MessageDigest
-import java.security.SecureRandom
-import java.util.UUID
+import kotlin.random.Random
 
-/**
- * Helper for validating and hashing 4-digit local profile PINs using salted SHA-256.
- */
-object PinHasher {
-    private val pinRegex = Regex("^\\d{4}$")
-    private val random = SecureRandom()
-
-    fun isValidPin(pin: String): Boolean = pinRegex.matches(pin)
-
-    fun generateSalt(): String {
-        val bytes = ByteArray(16)
-        random.nextBytes(bytes)
-        return bytes.joinToString("") { "%02x".format(it) }
-    }
-
-    fun hashPin(pin: String, salt: String): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        val bytes = digest.digest("$salt:$pin".toByteArray(Charsets.UTF_8))
-        return bytes.joinToString("") { "%02x".format(it) }
-    }
-
-    fun verifyPin(pin: String, salt: String?, expectedHash: String?): Boolean {
-        if (salt.isNullOrBlank() || expectedHash.isNullOrBlank()) return false
-        if (!isValidPin(pin)) return false
-        return hashPin(pin, salt) == expectedHash
+private fun generateLocalId(): String {
+    val hex = "0123456789abcdef"
+    val bytes = ByteArray(16)
+    Random.nextBytes(bytes)
+    bytes[6] = ((bytes[6].toInt() and 0x0f) or 0x40).toByte()
+    bytes[8] = ((bytes[8].toInt() and 0x3f) or 0x80).toByte()
+    return buildString(36) {
+        bytes.forEachIndexed { idx, b ->
+            if (idx == 4 || idx == 6 || idx == 8 || idx == 10) append('-')
+            val v = b.toInt() and 0xff
+            append(hex[v ushr 4])
+            append(hex[v and 0x0f])
+        }
     }
 }
 
@@ -79,7 +65,7 @@ class InMemoryProfileRepository(
 
         val now = System.currentTimeMillis()
         val profile = PlayerProfile(
-            id = UUID.randomUUID().toString(),
+            id = generateLocalId(),
             username = cleanName,
             authProvider = AuthProvider.LOCAL_PIN,
             pinHash = null,

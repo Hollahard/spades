@@ -2,7 +2,6 @@ package com.spades.server
 
 import com.spades.game.core.network.DisconnectPolicy
 import com.spades.game.core.network.RoomHouseRules
-import com.spades.game.core.profile.PinHasher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -40,7 +39,9 @@ class RoomManager(
     ): GameRoom {
         val code = generateUniqueCode()
         val cleanPasscode = passcode?.trim()?.takeIf { it.isNotEmpty() }
-        val salt = if (cleanPasscode != null) PinHasher.generateSalt() else null
+        val salt = if (cleanPasscode != null) {
+            ByteArray(16).also { secureRandom.nextBytes(it) }.joinToString("") { "%02x".format(it) }
+        } else null
         val hash = if (cleanPasscode != null && salt != null) GameRoom.hashPasscode(cleanPasscode, salt) else null
         val inviteUrl = "${inviteBaseUrl.trimEnd('/')}/join?code=$code"
 
