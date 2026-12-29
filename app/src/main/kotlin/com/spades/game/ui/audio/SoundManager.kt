@@ -61,9 +61,9 @@ class SoundManager(
     fun playSlide() = play(SoundEffect.SLIDE, volume = 0.7f)
     fun playTrickClear() = play(SoundEffect.TRICK_CLEAR, volume = 0.8f)
     fun playSpadesBroken() = play(SoundEffect.SPADES_BROKEN, volume = 0.9f)
-    fun speakTableTalk(line: String) {
+    fun speakTableTalk(line: String, speakerName: String = "") {
         if (!isMuted) {
-            voiceBiteManager.speak(line)
+            voiceBiteManager.speak(line, speakerName)
         }
     }
 

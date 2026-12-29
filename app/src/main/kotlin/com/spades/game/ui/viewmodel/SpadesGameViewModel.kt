@@ -1182,7 +1182,7 @@ class SpadesGameViewModel(
             jokerMode = gs.jokerMode,
             isCutthroat = gs.isCutthroat
         ) ?: return
-        soundManager?.speakTableTalk(event.line)
+        soundManager?.speakTableTalk(event.line, gs.badgeNameFor(event.speaker))
         tableTalkJob?.cancel()
         _uiState.update { it.copy(tableTalkEvent = event) }
         tableTalkJob = viewModelScope.launch {
