@@ -106,6 +106,10 @@ class SpadesServerSecurityTest {
         val privacyResp = client.get("/privacy")
         assertEquals(HttpStatusCode.OK, privacyResp.status)
         assertTrue(privacyResp.bodyAsText().contains("HollaHard Spades — Privacy Policy"))
+
+        val aasaResp = client.get("/.well-known/apple-app-site-association")
+        assertEquals(HttpStatusCode.OK, aasaResp.status)
+        assertTrue(aasaResp.bodyAsText().contains("com.hollahard.spades"))
     }
 
     @Test

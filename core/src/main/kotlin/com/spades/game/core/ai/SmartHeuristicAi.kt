@@ -10,10 +10,10 @@ import com.spades.game.core.model.Suit
 import com.spades.game.core.model.Trick
 import com.spades.game.core.profile.PartnerPlaystyleModel
 import com.spades.game.core.rules.TrickResolver
-import java.util.Random
+import kotlin.random.Random
 
 class SmartHeuristicAi(
-    private val random: Random = Random()
+    private val random: Random = Random.Default
 ) : SpadesAi {
 
     override fun decideBid(

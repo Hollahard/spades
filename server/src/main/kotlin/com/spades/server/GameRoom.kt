@@ -58,10 +58,10 @@ class GameRoom(
 
     private val mutex = Mutex()
     private val secureRandom = SecureRandom()
-    private val ai = SmartHeuristicAi(random = secureRandom)
+    private val ai = SmartHeuristicAi(random = kotlin.random.Random(secureRandom.nextLong()))
     private val engine = SpadesEngine(
         ai = ai,
-        deck = Deck(random = java.util.Random(secureRandom.nextLong()))
+        deck = Deck(random = kotlin.random.Random(secureRandom.nextLong()))
     )
 
     private var houseRules: RoomHouseRules = initialHouseRules

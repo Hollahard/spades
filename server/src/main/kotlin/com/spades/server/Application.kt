@@ -89,6 +89,27 @@ fun Application.configureSpadesServer(
             call.respondText(payload, ContentType.Application.Json)
         }
 
+        // Apple Universal Links verification endpoint (configure APPLE_TEAM_ID in deployment env)
+        get("/.well-known/apple-app-site-association") {
+            val teamId = System.getenv("APPLE_TEAM_ID")?.trim().orEmpty()
+            val appId = if (teamId.isNotEmpty()) "$teamId.com.hollahard.spades" else "TEAMID.com.hollahard.spades"
+            val payload = """
+                {
+                  "applinks": {
+                    "details": [
+                      {
+                        "appIDs": ["$appId"],
+                        "components": [
+                          { "/": "/join*", "comment": "Friends-Only Spades table invite links" }
+                        ]
+                      }
+                    ]
+                  }
+                }
+            """.trimIndent()
+            call.respondText(payload, ContentType.Application.Json)
+        }
+
         // Invite fallback landing page (launches app via deep link or guides friends to enter code)
         get("/join") {
             val rawCode = call.request.queryParameters["code"].orEmpty()

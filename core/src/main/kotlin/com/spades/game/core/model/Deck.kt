@@ -1,10 +1,9 @@
 package com.spades.game.core.model
 
-import java.security.SecureRandom
-import java.util.Random
+import kotlin.random.Random
 
 class Deck(
-    private val random: Random = SecureRandom()
+    private val random: Random = Random.Default
 ) {
     companion object {
         private val STANDARD_RANKS = Rank.entries.filterNot { it.isJoker }
