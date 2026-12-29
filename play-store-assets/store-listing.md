@@ -28,7 +28,7 @@ Bring the card table to your pocket with **HollaHard Spades** — a fast, polish
 
 **SMART ADAPTIVE AI & TABLE FEEL**
 • Choose **Easy (45%)**, **Medium (75%)**, or **Hard (100%)** bot difficulty — bots follow every rule with zero card peeking and actively protect Nil contracts.
-• Local profiles with a 4-digit PIN track your win/loss record, Nil stats, Moon Shots, and adapt your AI partner and opponents to your playstyle — all stored strictly on your device. Delete any profile anytime to start fresh.
+• Local profiles (username only, no password or PIN) track your win/loss record, Nil stats, Moon Shots, and adapt your AI partner and opponents to your playstyle — all stored strictly on your device. Delete any profile anytime to start fresh.
 • Crisp **Classic Wood**, **Casino Royal**, and **Steel Lounge** table themes selectable both before the match and mid-game.
 • Animated 4-phase deck shuffle (spread, riffle, bridge & waterfall), buzzing neon turn indicators, optional 10–30s turn timer, sound effects, and fun on-device voice quips when you cut with spades or beat an Ace.
 
@@ -51,7 +51,7 @@ First release of HollaHard Spades!
 - 3 selectable table themes: Classic Wood, Casino Royal & Steel Lounge
 - Animated 4-phase deck shuffle & buzzing turn indicators
 - Offline voice sound bites for spade cuts, over-cuts & beating Aces
-- Local 4-digit PIN profiles with adaptive AI & mid-hand resume
+- Local username profiles with per-mode stats, adaptive AI & mid-hand resume
 - Private Friends-Only online multiplayer (Beta)
 
 ---
@@ -62,7 +62,7 @@ First release of HollaHard Spades!
 - **Data Safety:**
   - Encrypted in transit: **Yes** (HTTPS / WSS)
   - Ads / Analytics / Third-party sharing: **None**
-  - Local profiles & PINs: **On-device only** (not collected)
+  - Local profiles & stats: **On-device only** (not collected)
   - Optional Friends (Beta) online mode: Ephemeral in-memory display name & random session UUID solely for active game functionality (no database).
 - **Assets in this folder:**
   - `icon-512.png` (`512 × 512 px` RGB PNG)

@@ -472,7 +472,6 @@ fun LobbyScreen(
 
                             savedProfiles.forEach { profile ->
                                 val isActive = (activeSession as? ActiveSession.SignedIn)?.profile?.id == profile.id
-                                val isUnlockTarget = unlockingProfile?.id == profile.id
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -483,8 +482,8 @@ fun LobbyScreen(
                                             onClearError()
                                             localValidationError = null
                                             if (!isActive) {
-                                                unlockingProfile = if (isUnlockTarget) null else profile
-                                                unlockPin = ""
+                                                onSignInProfile(profile.id, "")
+                                                showProfilesExpanded = false
                                             }
                                         }
                                         .padding(10.dp)
@@ -496,13 +495,13 @@ fun LobbyScreen(
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                text = if (isActive) "✓ ${profile.username}" else "🔒 ${profile.username}",
+                                                text = if (isActive) "✓ ${profile.username}" else "👤 ${profile.username}",
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = if (isActive) GoldAccent else Color.White
                                             )
                                             Text(
-                                                text = "${profile.stats.gamesWon}W - ${profile.stats.gamesLost}L (${profile.stats.winRatePercent}%) • AI ${profile.partnerModel.syncPercent}%",
+                                                text = "${profile.stats.gamesWon}W - ${profile.stats.gamesLost}L (${profile.stats.winRatePercent}%) • AI ${profile.partnerModel.learningStatusLabel}",
                                                 fontSize = 10.5.sp,
                                                 color = Color.LightGray
                                             )
@@ -512,7 +511,7 @@ fun LobbyScreen(
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
                                             Text(
-                                                text = if (isActive) "ACTIVE" else "SIGN IN",
+                                                text = if (isActive) "ACTIVE" else "PLAY",
                                                 fontSize = 9.5.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = if (isActive) GoldAccent else Color(0xFF80CBC4)
@@ -536,33 +535,6 @@ fun LobbyScreen(
                                                     fontWeight = FontWeight.Bold,
                                                     color = Color(0xFFFFCDD2)
                                                 )
-                                            }
-                                        }
-                                    }
-
-                                    if (isUnlockTarget) {
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            LobbyTextField(
-                                                value = unlockPin,
-                                                onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) unlockPin = it },
-                                                label = "4-Digit PIN",
-                                                isPin = true,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            Button(
-                                                onClick = {
-                                                    if (onSignInProfile(profile.id, unlockPin)) {
-                                                        unlockingProfile = null
-                                                        unlockPin = ""
-                                                    }
-                                                },
-                                                colors = ButtonDefaults.buttonColors(containerColor = GoldAccent)
-                                            ) {
-                                                Text("Unlock", color = Color.Black, fontWeight = FontWeight.Bold)
                                             }
                                         }
                                     }
@@ -606,36 +578,15 @@ fun LobbyScreen(
                                 label = "Username (2–16 chars)",
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                LobbyTextField(
-                                    value = newPin,
-                                    onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) newPin = it },
-                                    label = "4-Digit PIN",
-                                    isPin = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                LobbyTextField(
-                                    value = confirmPin,
-                                    onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) confirmPin = it },
-                                    label = "Confirm PIN",
-                                    isPin = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
                             Spacer(modifier = Modifier.height(8.dp))
                             Button(
                                 onClick = {
-                                    if (newPin != confirmPin) {
-                                        localValidationError = "PINs do not match."
-                                    } else {
-                                        localValidationError = null
-                                        if (onCreateProfile(newUsername, newPin)) {
-                                            newUsername = ""
-                                            newPin = ""
-                                            confirmPin = ""
-                                            showCreateForm = false
-                                        }
+                                    localValidationError = null
+                                    if (onCreateProfile(newUsername, "")) {
+                                        newUsername = ""
+                                        newPin = ""
+                                        confirmPin = ""
+                                        showCreateForm = false
                                     }
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = GoldAccent),
@@ -1512,14 +1463,6 @@ fun LobbyScreen(
                                 color = Color(0xFFFF8A80)
                             )
                         }
-                        Spacer(modifier = Modifier.height(10.dp))
-                        LobbyTextField(
-                            value = deletePin,
-                            onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) deletePin = it },
-                            label = "Enter 4-Digit PIN to Confirm",
-                            isPin = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
                         Spacer(modifier = Modifier.height(12.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1538,9 +1481,7 @@ fun LobbyScreen(
                             }
                             Button(
                                 onClick = {
-                                    if (deletePin.length != 4) {
-                                        deleteError = "Enter the 4-digit PIN for this profile."
-                                    } else if (onDeleteProfile(targetProfile.id, deletePin)) {
+                                    if (onDeleteProfile(targetProfile.id, "")) {
                                         if (unlockingProfile?.id == targetProfile.id) {
                                             unlockingProfile = null
                                             unlockPin = ""
@@ -1548,8 +1489,6 @@ fun LobbyScreen(
                                         deletingProfile = null
                                         deletePin = ""
                                         deleteError = null
-                                    } else {
-                                        deleteError = "Incorrect 4-digit PIN."
                                     }
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828)),

@@ -740,7 +740,7 @@ class SpadesGameViewModel(
     private fun currentSignedInPartnerModel(mode: GameMode = engine.state.gameMode): PartnerPlaystyleModel? =
         (profileRepository.getActiveSession() as? ActiveSession.SignedIn)?.profile?.partnerModelForMode(mode)
 
-    fun createLocalProfile(username: String, pin: String): Boolean {
+    fun createLocalProfile(username: String, pin: String = ""): Boolean {
         return when (val result = profileRepository.createLocalProfile(username, pin)) {
             is AuthResult.Success -> {
                 val session = profileRepository.getActiveSession()
@@ -763,7 +763,7 @@ class SpadesGameViewModel(
         }
     }
 
-    fun signInWithProfile(profileId: String, pin: String): Boolean {
+    fun signInWithProfile(profileId: String, pin: String = ""): Boolean {
         return when (val result = profileRepository.signInLocal(profileId, pin)) {
             is AuthResult.Success -> {
                 val session = profileRepository.getActiveSession()
@@ -818,12 +818,12 @@ class SpadesGameViewModel(
         }
     }
 
-    fun deleteProfile(profileId: String, pin: String): Boolean {
+    fun deleteProfile(profileId: String, pin: String = ""): Boolean {
         val targetProfile = profileRepository.listProfiles().firstOrNull { it.id == profileId }
         val wasActive = (profileRepository.getActiveSession() as? ActiveSession.SignedIn)?.profile?.id == profileId
         val deleted = profileRepository.deleteProfile(profileId, pin)
         if (!deleted) {
-            _uiState.update { it.copy(authError = "Incorrect 4-digit PIN.") }
+            _uiState.update { it.copy(authError = "Profile not found.") }
             return false
         }
         if (targetProfile != null) {

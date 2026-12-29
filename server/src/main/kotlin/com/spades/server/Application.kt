@@ -148,7 +148,7 @@ fun Application.configureSpadesServer(
                     <p>HollaHard Spades is a card game built for local solo play and private, invite-only games with friends. We keep data collection minimal and transparent.</p>
 
                     <h2>1. Local Profiles &amp; Stats (On-Device Only)</h2>
-                    <p>When you create a local profile with a username and 4-digit PIN, your profile, PIN, match history, saved in-progress hands, and adaptive AI preferences are stored locally on your device. They are never uploaded to our servers. You can permanently delete any local profile and all associated data inside the app at any time.</p>
+                    <p>When you create a local profile with a username, your profile, match history, saved in-progress hands, and adaptive AI preferences are stored locally on your device. They are never uploaded to our servers. You can permanently delete any local profile and all associated data inside the app at any time.</p>
 
                     <h2>2. Friends-Only Online Play (Beta)</h2>
                     <p>When you choose to join or host an invite-only online room, the game server temporarily processes your chosen display name, room code, seat assignment, and active match state so players can play together. All network traffic is encrypted over HTTPS/WSS. Room state lives in memory for active sessions and expires automatically when idle. Session tokens stored on your device are encrypted with Android Keystore (AES-256-GCM).</p>

@@ -366,13 +366,13 @@ class SpadesGameViewModelTest {
         assertEquals(AppScreen.TABLE, viewModel.uiState.value.currentScreen)
         assertNotNull(viewModel.uiState.value.gameState.partnerModel)
 
-        // Wrong PIN fails and keeps active session
-        assertFalse(viewModel.deleteProfile(profileId, "1111"))
-        assertEquals("Incorrect 4-digit PIN.", viewModel.uiState.value.authError)
+        // Deleting nonexistent profile fails cleanly
+        assertFalse(viewModel.deleteProfile("missing-profile"))
+        assertEquals("Profile not found.", viewModel.uiState.value.authError)
         assertEquals(1, viewModel.uiState.value.savedProfiles.size)
 
-        // Correct PIN removes profile, clears AI partner model, returns to Guest & Lobby
-        assertTrue(viewModel.deleteProfile(profileId, "2468"))
+        // Deleting active profile removes profile, clears AI partner model, returns to Guest & Lobby
+        assertTrue(viewModel.deleteProfile(profileId))
         assertTrue(viewModel.uiState.value.savedProfiles.isEmpty())
         assertTrue(viewModel.uiState.value.activeSession is ActiveSession.Guest)
         assertEquals(AppScreen.LOBBY, viewModel.uiState.value.currentScreen)

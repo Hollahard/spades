@@ -86,7 +86,7 @@ fun ProfileStatsDialog(
                             color = GoldAccent
                         )
                         Text(
-                            text = "Offline PIN Profile • ${selectedModeFilter?.displayName ?: "All Modes"}",
+                            text = "Local Profile • ${selectedModeFilter?.displayName ?: "All Modes"}",
                             fontSize = 11.sp,
                             color = Color.LightGray
                         )
@@ -215,25 +215,6 @@ fun ProfileStatsDialog(
                                             color = Color(0xFFFF8A80)
                                         )
                                     }
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    OutlinedTextField(
-                                        value = deletePinInput,
-                                        onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) deletePinInput = it },
-                                        label = { Text("Enter 4-Digit PIN to Delete", fontSize = 11.sp) },
-                                        singleLine = true,
-                                        visualTransformation = PasswordVisualTransformation(),
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                                        colors = OutlinedTextFieldDefaults.colors(
-                                            focusedTextColor = Color.White,
-                                            unfocusedTextColor = Color.White,
-                                            focusedBorderColor = Color(0xFFEF5350),
-                                            unfocusedBorderColor = Color(0x99EF5350),
-                                            focusedLabelColor = Color(0xFFFFCDD2),
-                                            unfocusedLabelColor = Color.LightGray,
-                                            cursorColor = GoldAccent
-                                        ),
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -252,13 +233,9 @@ fun ProfileStatsDialog(
                                         }
                                         Button(
                                             onClick = {
-                                                if (deletePinInput.length != 4) {
-                                                    deletePinError = "Enter your 4-digit PIN."
-                                                } else if (onDeleteProfile(profile.id, deletePinInput)) {
+                                                if (onDeleteProfile(profile.id, "")) {
                                                     showDeleteConfirm = false
                                                     onDismiss()
-                                                } else {
-                                                    deletePinError = "Incorrect 4-digit PIN."
                                                 }
                                             },
                                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828)),

@@ -46,21 +46,17 @@ class LocalProfileRepository(context: Context) : ProfileRepository {
         if (cleanName.length !in 2..16) {
             return AuthResult.Failure("Username must be 2–16 characters.")
         }
-        if (!PinHasher.isValidPin(pin)) {
-            return AuthResult.Failure("PIN must be exactly 4 digits.")
-        }
         if (profiles.any { it.username.equals(cleanName, ignoreCase = true) }) {
             return AuthResult.Failure("A profile named \"$cleanName\" already exists.")
         }
 
         val now = System.currentTimeMillis()
-        val salt = PinHasher.generateSalt()
         val profile = PlayerProfile(
             id = UUID.randomUUID().toString(),
             username = cleanName,
             authProvider = AuthProvider.LOCAL_PIN,
-            pinHash = PinHasher.hashPin(pin, salt),
-            pinSalt = salt,
+            pinHash = null,
+            pinSalt = null,
             createdAtEpochMs = now,
             lastPlayedEpochMs = now
         )
@@ -75,9 +71,6 @@ class LocalProfileRepository(context: Context) : ProfileRepository {
         val index = profiles.indexOfFirst { it.id == profileId }
         if (index < 0) return AuthResult.Failure("Profile not found.")
         val profile = profiles[index]
-        if (!PinHasher.verifyPin(pin, profile.pinSalt, profile.pinHash)) {
-            return AuthResult.Failure("Incorrect 4-digit PIN.")
-        }
 
         val updated = profile.copy(lastPlayedEpochMs = System.currentTimeMillis())
         profiles[index] = updated
@@ -156,8 +149,7 @@ class LocalProfileRepository(context: Context) : ProfileRepository {
 
     @Synchronized
     override fun deleteProfile(profileId: String, pin: String): Boolean {
-        val profile = profiles.firstOrNull { it.id == profileId } ?: return false
-        if (!PinHasher.verifyPin(pin, profile.pinSalt, profile.pinHash)) return false
+        if (profiles.none { it.id == profileId }) return false
 
         profiles.removeAll { it.id == profileId }
         val signedIn = activeSession as? ActiveSession.SignedIn

@@ -16,37 +16,31 @@ import org.junit.Test
 class ProfileRepositoryTest {
 
     @Test
-    fun createProfile_enforcesValidUsernameAnd4DigitPin() {
+    fun createProfile_enforcesValidUsernameWithoutPin() {
         val repo = InMemoryProfileRepository()
 
-        assertTrue(repo.createLocalProfile("A", "1234") is AuthResult.Failure)
-        assertTrue(repo.createLocalProfile("Alex", "123") is AuthResult.Failure)
-        assertTrue(repo.createLocalProfile("Alex", "abcd") is AuthResult.Failure)
+        assertTrue(repo.createLocalProfile("A") is AuthResult.Failure)
 
-        val created = repo.createLocalProfile("Alex", "1234")
+        val created = repo.createLocalProfile("Alex")
         assertTrue(created is AuthResult.Success)
         val profile = (created as AuthResult.Success).profile
-        assertEquals(AuthProvider.LOCAL_PIN, profile.authProvider)
-        assertTrue(PinHasher.verifyPin("1234", profile.pinSalt, profile.pinHash))
-        assertFalse(PinHasher.verifyPin("9999", profile.pinSalt, profile.pinHash))
+        assertEquals("Alex", profile.username)
+        assertNull(profile.pinHash)
+        assertNull(profile.pinSalt)
 
         // Duplicate username (case-insensitive) fails
-        assertTrue(repo.createLocalProfile("alex", "5678") is AuthResult.Failure)
+        assertTrue(repo.createLocalProfile("alex") is AuthResult.Failure)
     }
 
     @Test
-    fun signInLocal_requiresMatching4DigitPin() {
+    fun signInLocal_switchesProfilesWithoutPin() {
         val repo = InMemoryProfileRepository()
-        val profile = (repo.createLocalProfile("Hollahard", "4321") as AuthResult.Success).profile
+        val profile = (repo.createLocalProfile("Hollahard") as AuthResult.Success).profile
         repo.signOutToGuest()
         assertTrue(repo.getActiveSession() is ActiveSession.Guest)
 
-        val badLogin = repo.signInLocal(profile.id, "0000")
-        assertTrue(badLogin is AuthResult.Failure)
-        assertTrue(repo.getActiveSession() is ActiveSession.Guest)
-
-        val goodLogin = repo.signInLocal(profile.id, "4321")
-        assertTrue(goodLogin is AuthResult.Success)
+        val login = repo.signInLocal(profile.id)
+        assertTrue(login is AuthResult.Success)
         assertEquals("Hollahard", repo.getActiveSession().displayName)
     }
 
@@ -116,12 +110,12 @@ class ProfileRepositoryTest {
         assertTrue(afterUnderbidRound.partnerModel.nilRiskEma > 0.55)
         assertTrue(afterUnderbidRound.partnerModel.aggressiveLeadEma > 0.5)
 
-        // Wrong PIN does not delete
-        assertFalse(repo.deleteProfile(created.id, "0000"))
+        // Deleting missing profile returns false
+        assertFalse(repo.deleteProfile("nonexistent-id"))
         assertEquals(1, repo.listProfiles().size)
 
-        // Correct PIN removes profile, stats, and learned AI model, returning session to Guest
-        assertTrue(repo.deleteProfile(created.id, "5566"))
+        // Deleting removes profile, stats, and learned AI model, returning session to Guest
+        assertTrue(repo.deleteProfile(created.id))
         assertTrue(repo.listProfiles().isEmpty())
         assertTrue(repo.getActiveSession() is ActiveSession.Guest)
     }
