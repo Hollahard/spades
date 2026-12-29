@@ -30,6 +30,9 @@ data class AiPlayContext(
     val isPartnerNil: Boolean
         get() = !gameMode.isCutthroat && (partnerBid is Bid.Nil || partnerBid is Bid.BlindNil)
 
+    val isPartnerBlindNil: Boolean
+        get() = !gameMode.isCutthroat && partnerBid is Bid.BlindNil
+
     val myTricksWon: Int get() = tricksWon[myPosition] ?: 0
     val partnerTricksWon: Int get() = if (gameMode.isCutthroat) 0 else (tricksWon[partnerPosition] ?: 0)
     val teamTricksWon: Int get() = myTricksWon + partnerTricksWon

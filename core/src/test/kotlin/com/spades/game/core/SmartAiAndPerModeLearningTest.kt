@@ -194,4 +194,83 @@ class SmartAiAndPerModeLearningTest {
         assertEquals(PartnerPlaystyleModel.MAX_LEARNING_MATCHES, model.matchesObserved)
         assertTrue(model.isCapped)
     }
+
+    @Test
+    fun partnerCutsWithSpadeToBeatSouthNilWinningCard() {
+        // South bid Nil and played K♥ (currently winning!). North is void in hearts -> MUST cut with Spade!
+        val trick = Trick(
+            trickNumber = 2,
+            plays = listOf(
+                PlayedCard(PlayerPosition.EAST, Card(Suit.HEARTS, Rank.FOUR)),
+                PlayedCard(PlayerPosition.SOUTH, Card(Suit.HEARTS, Rank.KING)),
+                PlayedCard(PlayerPosition.WEST, Card(Suit.HEARTS, Rank.SEVEN))
+            )
+        )
+        val northHand = listOf(
+            Card(Suit.SPADES, Rank.FIVE),
+            Card(Suit.CLUBS, Rank.TWO),
+            Card(Suit.DIAMONDS, Rank.THREE)
+        )
+        val context = AiPlayContext(
+            myPosition = PlayerPosition.NORTH,
+            bids = mapOf(
+                PlayerPosition.SOUTH to Bid.Nil,
+                PlayerPosition.NORTH to Bid.Regular(4)
+            ),
+            tricksWon = emptyMap(),
+            spadesBroken = true
+        )
+
+        val chosen = ai.selectPlay(northHand, trick, northHand, context)
+        assertEquals(Card(Suit.SPADES, Rank.FIVE), chosen)
+    }
+
+    @Test
+    fun partnerLeadsHighNonSpadeWhenPartnerBidBlindNil() {
+        val northHand = listOf(
+            Card(Suit.CLUBS, Rank.TWO),
+            Card(Suit.CLUBS, Rank.KING),
+            Card(Suit.DIAMONDS, Rank.FOUR)
+        )
+        val context = AiPlayContext(
+            myPosition = PlayerPosition.NORTH,
+            bids = mapOf(
+                PlayerPosition.SOUTH to Bid.BlindNil,
+                PlayerPosition.NORTH to Bid.Regular(4)
+            ),
+            tricksWon = emptyMap(),
+            spadesBroken = false
+        )
+
+        val lead = ai.selectPlay(northHand, Trick(1), northHand, context)
+        assertEquals(Card(Suit.CLUBS, Rank.KING), lead)
+    }
+
+    @Test
+    fun blindNilNpcSloughsHighDangerousSpadeUnderHigherTrump() {
+        val trick = Trick(
+            trickNumber = 5,
+            plays = listOf(
+                PlayedCard(PlayerPosition.EAST, Card(Suit.HEARTS, Rank.THREE)),
+                PlayedCard(PlayerPosition.SOUTH, Card(Suit.SPADES, Rank.KING))
+            )
+        )
+        val northHand = listOf(
+            Card(Suit.SPADES, Rank.QUEEN),
+            Card(Suit.SPADES, Rank.TWO),
+            Card(Suit.DIAMONDS, Rank.FOUR)
+        )
+        val context = AiPlayContext(
+            myPosition = PlayerPosition.NORTH,
+            bids = mapOf(
+                PlayerPosition.NORTH to Bid.BlindNil,
+                PlayerPosition.SOUTH to Bid.Regular(4)
+            ),
+            tricksWon = emptyMap(),
+            spadesBroken = true
+        )
+
+        val chosen = ai.selectPlay(northHand, trick, northHand, context)
+        assertEquals(Card(Suit.SPADES, Rank.QUEEN), chosen)
+    }
 }

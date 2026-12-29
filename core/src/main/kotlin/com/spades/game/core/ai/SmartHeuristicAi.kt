@@ -211,16 +211,19 @@ class SmartHeuristicAi(
         val southBid = context.bids[PlayerPosition.SOUTH]
         val isSouthNil = southBid is Bid.Nil || southBid is Bid.BlindNil
 
-        // If partner bid Nil, protect partner dynamically based on learned Nil risk
+        // If partner bid Nil or Blind Nil, protect partner aggressively so they don't eat tricks.
+        // For Blind Nil (partner couldn't see their hand) or high learned Nil risk, lead highest non-spades first!
         if (context.isPartnerNil) {
             val nonSpades = legalCards.filter { !it.isSpade }
             if (nonSpades.isNotEmpty()) {
-                if (activePartnerModel != null && activePartnerModel.nilRiskEma >= 0.55) {
-                    val safeAce = nonSpades.firstOrNull { it.rank == Rank.ACE }
-                    if (safeAce != null) return safeAce
+                if (context.isPartnerBlindNil || (activePartnerModel != null && activePartnerModel.nilRiskEma >= 0.55)) {
+                    return nonSpades.maxBy { it.rank.value }
                 }
+                val safeAce = nonSpades.firstOrNull { it.rank == Rank.ACE }
+                if (safeAce != null) return safeAce
                 return nonSpades.minBy { it.rank.value }
             }
+            return legalCards.minBy { it.trumpStrength(jm) }
         }
 
         // Opponent counter-lead when South bid Nil: avoid cashing Aces and lead low to force South to take tricks
@@ -314,18 +317,35 @@ class SmartHeuristicAi(
         val southBid = context.bids[PlayerPosition.SOUTH]
         val isSouthNil = southBid is Bid.Nil || southBid is Bid.BlindNil
 
-        // Scenario 1: Partner bid Nil
+        // Scenario 1: Partner bid Nil or Blind Nil
+        // Partner MUST beat partner's currently winning card (even cutting with a Spade when void!)
+        // and cover aggressively if partner bid Blind Nil or hasn't played yet.
         if (context.isPartnerNil) {
-            val useHeavyCover = activePartnerModel != null && activePartnerModel.nilRiskEma >= 0.55
             val winningCards = legalCards.filter { canBeat(it, currentWinner.card, trick.leadSuit!!, jm) }
+            val partnerIsCurrentlyWinning = currentWinner.player == context.partnerPosition
+            val partnerYetToPlay = trick.plays.none { it.player == context.partnerPosition }
+            val useHeavyCover = context.isPartnerBlindNil ||
+                (activePartnerModel != null && activePartnerModel.nilRiskEma >= 0.55)
+
             if (winningCards.isNotEmpty()) {
-                return if (useHeavyCover) {
-                    winningCards.maxBy { it.trumpStrength(jm) }
-                } else {
-                    winningCards.minBy { it.trumpStrength(jm) }
+                val mustBeat = partnerIsCurrentlyWinning || partnerYetToPlay || useHeavyCover
+                if (mustBeat) {
+                    // Prefer winning in the led suit before burning a Spade when possible
+                    val sameSuitWinners = winningCards.filter { it.suit == trick.leadSuit && !it.isSpade }
+                    val coverPool = sameSuitWinners.ifEmpty { winningCards }
+                    return if (useHeavyCover) {
+                        coverPool.maxBy { it.trumpStrength(jm) }
+                    } else if (partnerIsCurrentlyWinning && trick.plays.size == 3) {
+                        // Last to act with partner currently winning: smallest card that strictly beats partner
+                        coverPool.minBy { it.trumpStrength(jm) }
+                    } else {
+                        coverPool.maxBy { it.trumpStrength(jm) }
+                    }
                 }
             }
-            return legalCards.minBy { it.trumpStrength(jm) }
+            // Opponent already has the trick safely beaten -> shed lowest card (or lowest non-spade)
+            val nonSpades = legalCards.filter { !it.isSpade }
+            return (nonSpades.ifEmpty { legalCards }).minBy { it.trumpStrength(jm) }
         }
 
         // Scenario 1b: Opponent adaptive Nil-buster when South bid Nil/Blind Nil
@@ -485,13 +505,17 @@ class SmartHeuristicAi(
         val losingCards = legalCards.filter { !canBeat(it, currentWinningCard, leadSuit, jokerMode) }
 
         if (losingCards.isNotEmpty()) {
+            val losingSpades = losingCards.filter { it.isSpade }
             val losingNonSpades = losingCards.filter { !it.isSpade }
-            val pool = if (losingNonSpades.isNotEmpty() && currentWinningCard.isSpade.not()) {
-                losingNonSpades
-            } else {
-                losingCards
+            // When someone already trumped, dump a dangerous high losing spade (10+/Q/K/A) if held,
+            // otherwise dump the highest losing non-spade (Ace, King, Queen) to stay safe all round!
+            if (currentWinningCard.isSpade && losingSpades.any { it.rank.value >= Rank.TEN.value }) {
+                return losingSpades.maxBy { it.trumpStrength(jokerMode) }
             }
-            return pool.maxBy { it.trumpStrength(jokerMode) }
+            if (losingNonSpades.isNotEmpty()) {
+                return losingNonSpades.maxBy { it.rank.value }
+            }
+            return losingCards.maxBy { it.trumpStrength(jokerMode) }
         }
 
         return if (trick.plays.size < 3) {
