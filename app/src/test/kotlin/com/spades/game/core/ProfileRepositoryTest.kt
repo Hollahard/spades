@@ -109,7 +109,9 @@ class ProfileRepositoryTest {
             )
         )!!
         assertEquals(1, afterUnderbidRound.partnerModel.roundsObserved)
-        assertEquals(10, afterUnderbidRound.partnerModel.syncPercent)
+        assertEquals(0, afterUnderbidRound.partnerModel.matchesObserved)
+        assertFalse(afterUnderbidRound.partnerModel.isActive)
+        assertEquals(0, afterUnderbidRound.partnerModel.syncPercent)
         assertTrue(afterUnderbidRound.partnerModel.trickDeltaEma > 1.5)
         assertTrue(afterUnderbidRound.partnerModel.nilRiskEma > 0.55)
         assertTrue(afterUnderbidRound.partnerModel.aggressiveLeadEma > 0.5)

@@ -2,6 +2,7 @@ package com.spades.game.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.spades.game.core.model.GameMode
 import com.spades.game.core.profile.ActiveSession
 import com.spades.game.core.profile.AuthProvider
 import com.spades.game.core.profile.AuthResult
@@ -109,9 +110,21 @@ class LocalProfileRepository(context: Context) : ProfileRepository {
         val index = profiles.indexOfFirst { it.id == signedIn.profile.id }
         if (index < 0) return null
 
-        val updated = profiles[index].copy(
+        val current = profiles[index]
+        val nextModeStats = current.statsByMode.toMutableMap().apply {
+            val prev = this[record.mode] ?: ProfileStats()
+            this[record.mode] = prev.withMatchResult(record)
+        }
+        val nextModeModels = current.partnerModelsByMode.toMutableMap().apply {
+            val prev = current.partnerModelForMode(record.mode)
+            this[record.mode] = prev.withMatchCompleted()
+        }
+        val updated = current.copy(
             lastPlayedEpochMs = System.currentTimeMillis(),
-            stats = profiles[index].stats.withMatchResult(record)
+            stats = current.stats.withMatchResult(record),
+            statsByMode = nextModeStats,
+            partnerModel = if (record.mode == GameMode.STANDARD) nextModeModels[GameMode.STANDARD] ?: current.partnerModel else current.partnerModel,
+            partnerModelsByMode = nextModeModels
         )
         profiles[index] = updated
         activeSession = ActiveSession.SignedIn(updated)
@@ -120,14 +133,20 @@ class LocalProfileRepository(context: Context) : ProfileRepository {
     }
 
     @Synchronized
-    override fun updatePartnerModel(observation: PartnerRoundObservation): PlayerProfile? {
+    override fun updatePartnerModel(observation: PartnerRoundObservation, mode: GameMode): PlayerProfile? {
         val signedIn = activeSession as? ActiveSession.SignedIn ?: return null
         val index = profiles.indexOfFirst { it.id == signedIn.profile.id }
         if (index < 0) return null
 
-        val updated = profiles[index].copy(
+        val current = profiles[index]
+        val nextModel = current.partnerModelForMode(mode).updatedWith(observation)
+        val nextModeModels = current.partnerModelsByMode.toMutableMap().apply {
+            this[mode] = nextModel
+        }
+        val updated = current.copy(
             lastPlayedEpochMs = System.currentTimeMillis(),
-            partnerModel = profiles[index].partnerModel.updatedWith(observation)
+            partnerModel = if (mode == GameMode.STANDARD) nextModel else current.partnerModel,
+            partnerModelsByMode = nextModeModels
         )
         profiles[index] = updated
         activeSession = ActiveSession.SignedIn(updated)
@@ -184,29 +203,70 @@ class LocalProfileRepository(context: Context) : ProfileRepository {
         editor.apply()
     }
 
-    private fun serializeProfile(p: PlayerProfile): JSONObject {
-        val statsObj = JSONObject().apply {
-            put("gamesPlayed", p.stats.gamesPlayed)
-            put("gamesWon", p.stats.gamesWon)
-            put("gamesLost", p.stats.gamesLost)
-            put("currentWinStreak", p.stats.currentWinStreak)
-            put("bestWinStreak", p.stats.bestWinStreak)
-            put("roundsPlayed", p.stats.roundsPlayed)
-            put("highestMatchScore", p.stats.highestMatchScore)
-            put("cumulativePointsScored", p.stats.cumulativePointsScored)
-            put("nilBidsAttempted", p.stats.nilBidsAttempted)
-            put("nilBidsMade", p.stats.nilBidsMade)
-            put("moonShotsMade", p.stats.moonShotsMade)
-            put("tramClaims", p.stats.tramClaims)
-            put("totalBags", p.stats.totalBags)
-        }
+    private fun serializeStats(s: ProfileStats): JSONObject = JSONObject().apply {
+        put("gamesPlayed", s.gamesPlayed)
+        put("gamesWon", s.gamesWon)
+        put("gamesLost", s.gamesLost)
+        put("currentWinStreak", s.currentWinStreak)
+        put("bestWinStreak", s.bestWinStreak)
+        put("roundsPlayed", s.roundsPlayed)
+        put("highestMatchScore", s.highestMatchScore)
+        put("cumulativePointsScored", s.cumulativePointsScored)
+        put("nilBidsAttempted", s.nilBidsAttempted)
+        put("nilBidsMade", s.nilBidsMade)
+        put("moonShotsMade", s.moonShotsMade)
+        put("tramClaims", s.tramClaims)
+        put("totalBags", s.totalBags)
+    }
 
-        val partnerObj = JSONObject().apply {
-            put("roundsObserved", p.partnerModel.roundsObserved)
-            put("trickDeltaEma", p.partnerModel.trickDeltaEma)
-            put("aggressiveLeadEma", p.partnerModel.aggressiveLeadEma)
-            put("nilRiskEma", p.partnerModel.nilRiskEma)
-            put("spadeControlEma", p.partnerModel.spadeControlEma)
+    private fun parseStats(statsObj: JSONObject): ProfileStats = ProfileStats(
+        gamesPlayed = statsObj.optInt("gamesPlayed", 0),
+        gamesWon = statsObj.optInt("gamesWon", 0),
+        gamesLost = statsObj.optInt("gamesLost", 0),
+        currentWinStreak = statsObj.optInt("currentWinStreak", 0),
+        bestWinStreak = statsObj.optInt("bestWinStreak", 0),
+        roundsPlayed = statsObj.optInt("roundsPlayed", 0),
+        highestMatchScore = statsObj.optInt("highestMatchScore", 0),
+        cumulativePointsScored = statsObj.optLong("cumulativePointsScored", 0L),
+        nilBidsAttempted = statsObj.optInt("nilBidsAttempted", 0),
+        nilBidsMade = statsObj.optInt("nilBidsMade", 0),
+        moonShotsMade = statsObj.optInt("moonShotsMade", 0),
+        tramClaims = statsObj.optInt("tramClaims", 0),
+        totalBags = statsObj.optInt("totalBags", 0)
+    )
+
+    private fun serializePartnerModel(pm: PartnerPlaystyleModel): JSONObject = JSONObject().apply {
+        put("roundsObserved", pm.roundsObserved)
+        put("matchesObserved", pm.matchesObserved)
+        put("trickDeltaEma", pm.trickDeltaEma)
+        put("aggressiveLeadEma", pm.aggressiveLeadEma)
+        put("nilRiskEma", pm.nilRiskEma)
+        put("spadeControlEma", pm.spadeControlEma)
+        put("cutRateEma", pm.cutRateEma)
+        put("highDiscardRateEma", pm.highDiscardRateEma)
+    }
+
+    private fun parsePartnerModel(partnerObj: JSONObject): PartnerPlaystyleModel = PartnerPlaystyleModel(
+        roundsObserved = partnerObj.optInt("roundsObserved", 0),
+        matchesObserved = partnerObj.optInt("matchesObserved", 0),
+        trickDeltaEma = partnerObj.optDouble("trickDeltaEma", 0.0),
+        aggressiveLeadEma = partnerObj.optDouble("aggressiveLeadEma", 0.5),
+        nilRiskEma = partnerObj.optDouble("nilRiskEma", 0.35),
+        spadeControlEma = partnerObj.optDouble("spadeControlEma", 0.35),
+        cutRateEma = partnerObj.optDouble("cutRateEma", 0.25),
+        highDiscardRateEma = partnerObj.optDouble("highDiscardRateEma", 0.30)
+    )
+
+    private fun serializeProfile(p: PlayerProfile): JSONObject {
+        val statsByModeObj = JSONObject().apply {
+            p.statsByMode.forEach { (mode, modeStats) ->
+                put(mode.name, serializeStats(modeStats))
+            }
+        }
+        val modelsByModeObj = JSONObject().apply {
+            p.partnerModelsByMode.forEach { (mode, modeModel) ->
+                put(mode.name, serializePartnerModel(modeModel))
+            }
         }
 
         return JSONObject().apply {
@@ -217,37 +277,39 @@ class LocalProfileRepository(context: Context) : ProfileRepository {
             put("pinSalt", p.pinSalt ?: "")
             put("createdAtEpochMs", p.createdAtEpochMs)
             put("lastPlayedEpochMs", p.lastPlayedEpochMs)
-            put("stats", statsObj)
-            put("partnerModel", partnerObj)
+            put("stats", serializeStats(p.stats))
+            put("statsByMode", statsByModeObj)
+            put("partnerModel", serializePartnerModel(p.partnerModel))
+            put("partnerModelsByMode", modelsByModeObj)
         }
     }
 
     private fun parseProfile(obj: JSONObject): PlayerProfile {
-        val statsObj = obj.optJSONObject("stats") ?: JSONObject()
-        val stats = ProfileStats(
-            gamesPlayed = statsObj.optInt("gamesPlayed", 0),
-            gamesWon = statsObj.optInt("gamesWon", 0),
-            gamesLost = statsObj.optInt("gamesLost", 0),
-            currentWinStreak = statsObj.optInt("currentWinStreak", 0),
-            bestWinStreak = statsObj.optInt("bestWinStreak", 0),
-            roundsPlayed = statsObj.optInt("roundsPlayed", 0),
-            highestMatchScore = statsObj.optInt("highestMatchScore", 0),
-            cumulativePointsScored = statsObj.optLong("cumulativePointsScored", 0L),
-            nilBidsAttempted = statsObj.optInt("nilBidsAttempted", 0),
-            nilBidsMade = statsObj.optInt("nilBidsMade", 0),
-            moonShotsMade = statsObj.optInt("moonShotsMade", 0),
-            tramClaims = statsObj.optInt("tramClaims", 0),
-            totalBags = statsObj.optInt("totalBags", 0)
-        )
+        val stats = parseStats(obj.optJSONObject("stats") ?: JSONObject())
+        val statsByMode = mutableMapOf<GameMode, ProfileStats>()
+        val statsByModeObj = obj.optJSONObject("statsByMode")
+        if (statsByModeObj != null) {
+            val keys = statsByModeObj.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val mode = runCatching { GameMode.valueOf(key) }.getOrNull() ?: continue
+                val sub = statsByModeObj.optJSONObject(key) ?: continue
+                statsByMode[mode] = parseStats(sub)
+            }
+        }
 
-        val partnerObj = obj.optJSONObject("partnerModel") ?: JSONObject()
-        val partnerModel = PartnerPlaystyleModel(
-            roundsObserved = partnerObj.optInt("roundsObserved", 0),
-            trickDeltaEma = partnerObj.optDouble("trickDeltaEma", 0.0),
-            aggressiveLeadEma = partnerObj.optDouble("aggressiveLeadEma", 0.5),
-            nilRiskEma = partnerObj.optDouble("nilRiskEma", 0.35),
-            spadeControlEma = partnerObj.optDouble("spadeControlEma", 0.35)
-        )
+        val partnerModel = parsePartnerModel(obj.optJSONObject("partnerModel") ?: JSONObject())
+        val partnerModelsByMode = mutableMapOf<GameMode, PartnerPlaystyleModel>()
+        val modelsByModeObj = obj.optJSONObject("partnerModelsByMode")
+        if (modelsByModeObj != null) {
+            val keys = modelsByModeObj.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val mode = runCatching { GameMode.valueOf(key) }.getOrNull() ?: continue
+                val sub = modelsByModeObj.optJSONObject(key) ?: continue
+                partnerModelsByMode[mode] = parsePartnerModel(sub)
+            }
+        }
 
         val providerName = obj.optString("authProvider", AuthProvider.LOCAL_PIN.name)
         val provider = runCatching { AuthProvider.valueOf(providerName) }.getOrDefault(AuthProvider.LOCAL_PIN)
@@ -261,7 +323,9 @@ class LocalProfileRepository(context: Context) : ProfileRepository {
             createdAtEpochMs = obj.optLong("createdAtEpochMs", 0L),
             lastPlayedEpochMs = obj.optLong("lastPlayedEpochMs", 0L),
             stats = stats,
-            partnerModel = partnerModel
+            statsByMode = statsByMode,
+            partnerModel = partnerModel,
+            partnerModelsByMode = partnerModelsByMode
         )
     }
 

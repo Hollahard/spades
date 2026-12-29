@@ -68,6 +68,7 @@ import com.spades.game.core.state.GamePhase
 import com.spades.game.core.state.MatchPlayMode
 import com.spades.game.core.state.SavedMatchSnapshot
 import com.spades.game.data.OnlineSessionCredentials
+import com.spades.game.ui.components.GameRulesDialog
 import com.spades.game.ui.components.ProfileStatsDialog
 import com.spades.game.ui.components.SpadesVectors
 import com.spades.game.ui.theme.EmeraldFelt
@@ -184,8 +185,10 @@ fun LobbyScreen(
     var firstHandBostonRule by remember { mutableStateOf(true) }
     var disconnectPolicy by remember { mutableStateOf(DisconnectPolicy.AUTO_BOT_60S) }
 
-    // Stats preview dialog & compact profile switcher state
+    // Stats preview dialog, Game Rules dialog, collapsible Game Mode options & profile switcher
     var showStatsDialog by remember { mutableStateOf(false) }
+    var showRulesDialog by remember { mutableStateOf(false) }
+    var isMatchOptionsExpanded by remember { mutableStateOf(true) }
     var showProfilesExpanded by remember(activeSession) {
         mutableStateOf(activeSession !is ActiveSession.SignedIn)
     }
@@ -1106,7 +1109,7 @@ fun LobbyScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Match Options: Game Mode & Difficulty
+            // Match Options: Collapsible Game Mode dropdown (Joker Deck, AI Difficulty, Winning Score, Table Theme, Timer)
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
@@ -1114,13 +1117,57 @@ fun LobbyScreen(
                 border = BorderStroke(1.dp, Color(0x33FFFFFF))
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    Text(
-                        text = "GAME MODE",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.LightGray
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { isMatchOptionsExpanded = !isMatchOptionsExpanded }
+                            .padding(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "GAME MODE: ${selectedMode.displayName.uppercase()}",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Black,
+                                color = GoldAccent
+                            )
+                            Text(
+                                text = "${selectedJokerMode.shortLabel} • ${selectedDifficulty.displayName} • $targetWinningScore pts • ${tableTheme.displayName}",
+                                fontSize = 9.5.sp,
+                                color = Color.LightGray,
+                                maxLines = 1
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color(0x33FFD700))
+                                    .clickable { showRulesDialog = true }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = "📖 Rules",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = GoldAccent
+                                )
+                            }
+                            Text(
+                                text = if (isMatchOptionsExpanded) "▲" else "▼",
+                                color = GoldAccent,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    if (isMatchOptionsExpanded) {
+                    Spacer(modifier = Modifier.height(8.dp))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1355,6 +1402,7 @@ fun LobbyScreen(
                                 .padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
+                    }
                 }
             }
 
@@ -1406,6 +1454,14 @@ fun LobbyScreen(
                     )
                 }
             }
+        }
+
+        if (showRulesDialog) {
+            GameRulesDialog(
+                initialMode = selectedMode,
+                jokerMode = selectedJokerMode,
+                onDismiss = { showRulesDialog = false }
+            )
         }
 
         if (showStatsDialog) {

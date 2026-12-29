@@ -17,7 +17,8 @@ data class AiPlayContext(
     val gameMode: GameMode = GameMode.STANDARD,
     val difficulty: AiDifficulty = AiDifficulty.HARD,
     val partnerModel: PartnerPlaystyleModel? = null,
-    val jokerMode: JokerMode = JokerMode.NONE
+    val jokerMode: JokerMode = JokerMode.NONE,
+    val teamCumulativeBags: Int = 0
 ) {
     val partnerPosition: PlayerPosition get() = myPosition.partner
     val myBid: Bid? get() = bids[myPosition]

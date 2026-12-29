@@ -26,10 +26,10 @@ class SmartHeuristicAi(
     ): Bid {
         val spadesCount = hand.count { it.isSpade }
         val activePartnerModel = if (!gameMode.isCutthroat) {
-            partnerModel?.takeIf { position == PlayerPosition.NORTH && it.roundsObserved > 0 }
+            partnerModel?.takeIf { position == PlayerPosition.NORTH && it.isActive }
         } else null
         val activeOpponentModel = if (!gameMode.isCutthroat) {
-            partnerModel?.takeIf { position.team == com.spades.game.core.model.Team.EAST_WEST && it.roundsObserved > 0 }
+            partnerModel?.takeIf { position.team == com.spades.game.core.model.Team.EAST_WEST && it.isActive }
         } else null
 
         return when (gameMode) {
@@ -118,8 +118,8 @@ class SmartHeuristicAi(
             estimatedTricks += (spades.size - 3) * 0.7
         }
 
-        // 4. Adaptive partner calibration (North learning from signed-in South's history)
-        if (partnerModel != null && partnerModel.roundsObserved > 0) {
+        // 4. Adaptive partner calibration (North learning from signed-in South's history after 3-game warm-up)
+        if (partnerModel != null && partnerModel.isActive) {
             val confidence = partnerModel.confidence
             estimatedTricks += (partnerModel.trickDeltaEma * 0.35 * confidence).coerceIn(-1.0, 1.0)
             if (partnerModel.aggressiveLeadEma >= 0.62) {
@@ -127,8 +127,8 @@ class SmartHeuristicAi(
             }
         }
 
-        // 5. Adaptive opponent counter-bidding (East/West learning from signed-in South's habits)
-        if (opponentModel != null && opponentModel.roundsObserved > 0) {
+        // 5. Adaptive opponent counter-bidding (East/West learning from signed-in South's habits after 3-game warm-up)
+        if (opponentModel != null && opponentModel.isActive) {
             val confidence = opponentModel.confidence
             if (opponentModel.trickDeltaEma >= 0.50) {
                 estimatedTricks -= 0.30 * confidence
@@ -202,11 +202,12 @@ class SmartHeuristicAi(
         }
 
         val activePartnerModel = if (!context.gameMode.isCutthroat) {
-            context.partnerModel?.takeIf { context.myPosition == PlayerPosition.NORTH && it.roundsObserved > 0 }
+            context.partnerModel?.takeIf { context.myPosition == PlayerPosition.NORTH && it.isActive }
         } else null
         val activeOpponentModel = if (!context.gameMode.isCutthroat) {
-            context.partnerModel?.takeIf { context.myPosition.team == com.spades.game.core.model.Team.EAST_WEST && it.roundsObserved > 0 }
+            context.partnerModel?.takeIf { context.myPosition.team == com.spades.game.core.model.Team.EAST_WEST && it.isActive }
         } else null
+        val suitCutMemory = buildSuitCutMemory(context.completedTricks)
         val southBid = context.bids[PlayerPosition.SOUTH]
         val isSouthNil = southBid is Bid.Nil || southBid is Bid.BlindNil
 
@@ -239,7 +240,7 @@ class SmartHeuristicAi(
         // Opponent counter-lead against strong Spade controllers: lead Spades to draw South's trumps
         if (activeOpponentModel != null &&
             activeOpponentModel.confidence >= 0.2 &&
-            activeOpponentModel.spadeControlEma >= 0.55 &&
+            (activeOpponentModel.spadeControlEma >= 0.55 || activeOpponentModel.cutRateEma >= 0.55) &&
             context.spadesBroken
         ) {
             val spades = legalCards.filter { it.isSpade }
@@ -260,21 +261,28 @@ class SmartHeuristicAi(
             }
         }
 
-        // Standard offensive lead:
-        // 1. Lead Aces in side suits for safe trick wins
+        // Standard offensive lead with cut memory (avoid leading suits opponents already cut with spades):
+        // 1. Lead Aces in side suits that opponents haven't already cut
         val sideAces = legalCards.filter { !it.isSpade && it.rank == Rank.ACE }
-        if (sideAces.isNotEmpty()) return sideAces.first()
+        val safeSideAces = sideAces.filterNot {
+            suitCutMemory.wasCutByOpponent(it.suit, context.myPosition.team, context.gameMode.isCutthroat, context.myPosition)
+        }
+        if (safeSideAces.isNotEmpty()) return safeSideAces.first()
 
-        // 2. Lead short side-suit to create a void for future trumping
+        // 2. Lead short side-suit (preferring suits opponents haven't already cut) to create a void for future trumping
         val nonSpades = legalCards.filter { !it.isSpade }
         if (nonSpades.isNotEmpty()) {
-            val groupedBySuit = hand.filter { !it.isSpade }.groupBy { it.suit }
+            val safeNonSpades = nonSpades.filterNot {
+                suitCutMemory.wasCutByOpponent(it.suit, context.myPosition.team, context.gameMode.isCutthroat, context.myPosition)
+            }
+            val leadPool = safeNonSpades.ifEmpty { nonSpades }
+            val groupedBySuit = leadPool.groupBy { it.suit }
             val shortestSuit = groupedBySuit.minByOrNull { it.value.size }?.key
-            val shortSuitCards = nonSpades.filter { it.suit == shortestSuit }
+            val shortSuitCards = leadPool.filter { it.suit == shortestSuit }
             if (shortSuitCards.isNotEmpty()) {
                 return shortSuitCards.minBy { it.rank.value }
             }
-            return nonSpades.minBy { it.rank.value }
+            return leadPool.minBy { it.rank.value }
         }
 
         // 3. Fallback: lowest legal card (spades)
@@ -297,11 +305,12 @@ class SmartHeuristicAi(
         }
 
         val activePartnerModel = if (!context.gameMode.isCutthroat) {
-            context.partnerModel?.takeIf { context.myPosition == PlayerPosition.NORTH && it.roundsObserved > 0 }
+            context.partnerModel?.takeIf { context.myPosition == PlayerPosition.NORTH && it.isActive }
         } else null
         val activeOpponentModel = if (!context.gameMode.isCutthroat) {
-            context.partnerModel?.takeIf { context.myPosition.team == com.spades.game.core.model.Team.EAST_WEST && it.roundsObserved > 0 }
+            context.partnerModel?.takeIf { context.myPosition.team == com.spades.game.core.model.Team.EAST_WEST && it.isActive }
         } else null
+        val suitCutMemory = buildSuitCutMemory(context.completedTricks + trick)
         val southBid = context.bids[PlayerPosition.SOUTH]
         val isSouthNil = southBid is Bid.Nil || southBid is Bid.BlindNil
 
@@ -340,7 +349,39 @@ class SmartHeuristicAi(
 
         // Scenario 2: Partner is already winning the trick (and didn't bid Nil)
         if (isPartnerWinning) {
-            return legalCards.minBy { it.trumpStrength(jm) }
+            val isVoidInLead = legalCards.none { it.suit == leadSuit }
+            val nonSpades = legalCards.filter { !it.isSpade }
+            val partnerCutThisSuit = suitCutMemory.wasCutByPlayer(leadSuit, context.partnerPosition)
+            val highBagRisk = context.teamCumulativeBags >= 6 &&
+                (context.isTeamContractMet || context.teamContractRemaining <= 1 || trick.plays.size == 3)
+            val bidShareWinProb = estimateMyRemainingBidWinProbability(hand, context)
+
+            // With 6+ cumulative bags and >=85% chance of still making our own bid share,
+            // dump our highest non-spade card (when void) or highest safe losing card (when following)
+            // to shed future bag-causing winners while letting partner win the current book.
+            if (highBagRisk && bidShareWinProb >= 0.85) {
+                if (isVoidInLead && nonSpades.isNotEmpty()) {
+                    return nonSpades.maxBy { it.rank.value }
+                }
+                val safeLosingNonSpades = losingCards.filter { !it.isSpade }
+                if (safeLosingNonSpades.isNotEmpty()) {
+                    return safeLosingNonSpades.maxBy { it.rank.value }
+                }
+                if (losingCards.isNotEmpty()) {
+                    return losingCards.maxBy { it.trumpStrength(jm) }
+                }
+            }
+
+            // If partner cut this suit (now or in a prior trick), never over-trump with a spade —
+            // discard lowest rank non-spade card instead.
+            if (isVoidInLead && nonSpades.isNotEmpty()) {
+                return nonSpades.minBy { it.rank.value }
+            }
+
+            // Standard duck: let partner win the book by playing lowest legal card (avoiding spades if possible)
+            val safeLosing = losingCards.ifEmpty { legalCards }
+            val safeNonSpades = safeLosing.filter { !it.isSpade }
+            return (safeNonSpades.ifEmpty { safeLosing }).minBy { it.trumpStrength(jm) }
         }
 
         // Scenario 3: Team/own contract is already met -> avoid sandbags!
@@ -458,5 +499,81 @@ class SmartHeuristicAi(
         } else {
             legalCards.maxBy { it.trumpStrength(jokerMode) }
         }
+    }
+
+    /**
+     * Remembers which player(s) previously cut each non-spade led suit with a spade during this round.
+     */
+    private class SuitCutMemory(
+        private val cuttersBySuit: Map<Suit, Set<PlayerPosition>>
+    ) {
+        fun wasCutByPlayer(suit: Suit, player: PlayerPosition): Boolean =
+            cuttersBySuit[suit]?.contains(player) == true
+
+        fun wasCutByOpponent(
+            suit: Suit,
+            myTeam: com.spades.game.core.model.Team,
+            isCutthroat: Boolean,
+            myPosition: PlayerPosition
+        ): Boolean {
+            val cutters = cuttersBySuit[suit] ?: return false
+            return if (isCutthroat) {
+                cutters.any { it != myPosition }
+            } else {
+                cutters.any { it.team != myTeam }
+            }
+        }
+    }
+
+    private fun buildSuitCutMemory(tricks: List<Trick>): SuitCutMemory {
+        val map = mutableMapOf<Suit, MutableSet<PlayerPosition>>()
+        for (t in tricks) {
+            val lead = t.leadSuit ?: continue
+            if (lead.isSpade) continue
+            for (play in t.plays) {
+                if (play.card.isSpade) {
+                    map.getOrPut(lead) { mutableSetOf() }.add(play.player)
+                }
+            }
+        }
+        return SuitCutMemory(map)
+    }
+
+    /**
+     * Fair heuristic (zero card peeking) estimating the probability (0.0..1.0) that this bot
+     * will still cover its own remaining bid share with the cards left in [hand].
+     */
+    private fun estimateMyRemainingBidWinProbability(
+        hand: List<Card>,
+        context: AiPlayContext
+    ): Double {
+        val myBid = context.myBid as? Bid.Regular ?: return 1.0
+        val remainingNeeded = (myBid.tricks - context.myTricksWon).coerceAtLeast(0)
+        if (remainingNeeded == 0) return 1.0
+
+        val jm = context.jokerMode
+        var expected = 0.0
+        val spades = hand.filter { it.isSpade }
+
+        for (suit in Suit.entries.filter { !it.isSpade }) {
+            val cards = hand.filter { it.suit == suit }
+            if (cards.any { it.rank == Rank.ACE }) expected += 0.90
+            if (cards.any { it.rank == Rank.KING } && cards.size >= 2) expected += 0.65
+            if (cards.any { it.rank == Rank.QUEEN } && cards.size >= 3) expected += 0.30
+        }
+        for (s in spades) {
+            expected += when {
+                s.rank == Rank.BIG_JOKER -> 1.0
+                s.rank == Rank.LITTLE_JOKER -> 0.95
+                jm == JokerMode.THREE_JOKERS_DEUCE && s.rank == Rank.TWO -> 0.90
+                s.rank == Rank.ACE -> 0.90
+                s.rank == Rank.KING -> 0.78
+                s.rank == Rank.QUEEN && spades.size >= 2 -> 0.55
+                spades.size >= 4 -> 0.45
+                else -> 0.25
+            }
+        }
+
+        return (expected / remainingNeeded.toDouble()).coerceIn(0.0, 1.0)
     }
 }

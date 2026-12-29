@@ -420,7 +420,12 @@ class SpadesEngine(
                     gameMode = state.gameMode,
                     difficulty = state.aiDifficulty,
                     partnerModel = adaptiveModelForSeat,
-                    jokerMode = state.jokerMode
+                    jokerMode = state.jokerMode,
+                    teamCumulativeBags = if (state.gameMode.isCutthroat) {
+                        state.playerBags[current] ?: 0
+                    } else {
+                        state.cumulativeBags[current.team] ?: 0
+                    }
                 )
                 val cardToPlay = ai.selectPlay(hand, state.currentTrick, legalCards, context)
                 playCard(current, cardToPlay, autoResolveTrick = autoResolveTrick)

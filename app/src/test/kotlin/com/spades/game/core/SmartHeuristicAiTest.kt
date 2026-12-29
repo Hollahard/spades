@@ -194,6 +194,7 @@ class SmartHeuristicAiTest {
     fun adaptivePartner_coversHighRiskNilWithHighestWinnerAndAdjustsBid() {
         val heavyNilModel = PartnerPlaystyleModel(
             roundsObserved = 8,
+            matchesObserved = 3,
             trickDeltaEma = 1.6,
             aggressiveLeadEma = 0.70,
             nilRiskEma = 0.80,
@@ -226,6 +227,7 @@ class SmartHeuristicAiTest {
     fun adaptiveOpponent_neverRescuesWinningSouthNilAndDucksLowToSet() {
         val opponentModel = PartnerPlaystyleModel(
             roundsObserved = 5,
+            matchesObserved = 3,
             trickDeltaEma = 0.5,
             aggressiveLeadEma = 0.4,
             nilRiskEma = 0.5,

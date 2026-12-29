@@ -1,5 +1,6 @@
 package com.spades.game.core.profile
 
+import com.spades.game.core.model.GameMode
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.UUID
@@ -48,7 +49,7 @@ interface ProfileRepository {
     fun playAsGuest(displayName: String): ActiveSession.Guest
     fun signOutToGuest(): ActiveSession.Guest
     fun recordMatchResult(record: MatchResultRecord): PlayerProfile?
-    fun updatePartnerModel(observation: PartnerRoundObservation): PlayerProfile?
+    fun updatePartnerModel(observation: PartnerRoundObservation, mode: GameMode = GameMode.STANDARD): PlayerProfile?
     fun deleteProfile(profileId: String, pin: String): Boolean
 }
 
@@ -128,23 +129,41 @@ class InMemoryProfileRepository(
         val index = profiles.indexOfFirst { it.id == signedIn.profile.id }
         if (index < 0) return null
 
-        val updated = profiles[index].copy(
+        val current = profiles[index]
+        val nextModeStats = current.statsByMode.toMutableMap().apply {
+            val prev = this[record.mode] ?: ProfileStats()
+            this[record.mode] = prev.withMatchResult(record)
+        }
+        val nextModeModels = current.partnerModelsByMode.toMutableMap().apply {
+            val prev = current.partnerModelForMode(record.mode)
+            this[record.mode] = prev.withMatchCompleted()
+        }
+        val updated = current.copy(
             lastPlayedEpochMs = System.currentTimeMillis(),
-            stats = profiles[index].stats.withMatchResult(record)
+            stats = current.stats.withMatchResult(record),
+            statsByMode = nextModeStats,
+            partnerModel = if (record.mode == GameMode.STANDARD) nextModeModels[GameMode.STANDARD] ?: current.partnerModel else current.partnerModel,
+            partnerModelsByMode = nextModeModels
         )
         profiles[index] = updated
         activeSession = ActiveSession.SignedIn(updated)
         return updated
     }
 
-    override fun updatePartnerModel(observation: PartnerRoundObservation): PlayerProfile? {
+    override fun updatePartnerModel(observation: PartnerRoundObservation, mode: GameMode): PlayerProfile? {
         val signedIn = activeSession as? ActiveSession.SignedIn ?: return null
         val index = profiles.indexOfFirst { it.id == signedIn.profile.id }
         if (index < 0) return null
 
-        val updated = profiles[index].copy(
+        val current = profiles[index]
+        val nextModel = current.partnerModelForMode(mode).updatedWith(observation)
+        val nextModeModels = current.partnerModelsByMode.toMutableMap().apply {
+            this[mode] = nextModel
+        }
+        val updated = current.copy(
             lastPlayedEpochMs = System.currentTimeMillis(),
-            partnerModel = profiles[index].partnerModel.updatedWith(observation)
+            partnerModel = if (mode == GameMode.STANDARD) nextModel else current.partnerModel,
+            partnerModelsByMode = nextModeModels
         )
         profiles[index] = updated
         activeSession = ActiveSession.SignedIn(updated)

@@ -24,6 +24,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +74,8 @@ fun GameSettingsDialog(
     onOpenLobby: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
+    var showRulesDialog by remember { mutableStateOf(false) }
+
     Dialog(onDismissRequest = onDismiss) {
         Card(
             modifier = Modifier
@@ -94,14 +100,33 @@ fun GameSettingsDialog(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // 1. Game Mode Selection
-                Text(
-                    text = "HARDWOOD SPADES VARIANT",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.LightGray,
-                    modifier = Modifier.align(Alignment.Start)
-                )
+                // 1. Game Mode Selection + Rules Button
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "HARDWOOD SPADES VARIANT",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.LightGray
+                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0x33FFD700))
+                            .clickable { showRulesDialog = true }
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            text = "📖 Rules",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = GoldAccent
+                        )
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(6.dp))
 
@@ -534,5 +559,13 @@ fun GameSettingsDialog(
                 )
             }
         }
+    }
+
+    if (showRulesDialog) {
+        GameRulesDialog(
+            initialMode = currentMode,
+            jokerMode = currentJokerMode,
+            onDismiss = { showRulesDialog = false }
+        )
     }
 }

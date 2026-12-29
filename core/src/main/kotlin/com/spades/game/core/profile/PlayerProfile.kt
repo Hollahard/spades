@@ -1,5 +1,6 @@
 package com.spades.game.core.profile
 
+import com.spades.game.core.model.GameMode
 import kotlinx.serialization.Serializable
 
 /**
@@ -67,12 +68,14 @@ data class MatchResultRecord(
     val nilMade: Int = 0,
     val moonShotsMade: Int = 0,
     val tramClaims: Int = 0,
-    val bagsAccumulated: Int = 0
+    val bagsAccumulated: Int = 0,
+    val mode: GameMode = GameMode.STANDARD
 )
 
 /**
  * Observation captured for the human player (South) at the end of each completed round
- * so their AI partner (North) adapts to their bidding and trick-play habits.
+ * so their AI partner (North) and opponents (East/West) adapt to their bidding, leading,
+ * cutting, and discard habits.
  */
 data class PartnerRoundObservation(
     val regularBid: Int? = null,
@@ -81,25 +84,56 @@ data class PartnerRoundObservation(
     val nilFailed: Boolean = false,
     val totalLeads: Int = 0,
     val aggressiveLeads: Int = 0,
-    val spadeLeads: Int = 0
+    val spadeLeads: Int = 0,
+    val cutOpportunities: Int = 0,
+    val spadeCuts: Int = 0,
+    val discardOpportunities: Int = 0,
+    val highDiscards: Int = 0
 )
 
 /**
- * Per-profile adaptive partner model persisted locally for signed-in accounts.
+ * Per-profile, per-mode adaptive playstyle model stored using fixed-size rolling EMAs
+ * (~200 bytes per mode — constant O(1) memory with no raw history accumulation).
+ *
+ * Collects observations starting Match 1, activates after [WARMUP_MATCHES] (3) completed
+ * matches in that mode, and continues refining up to [MAX_LEARNING_MATCHES] (200) matches.
  */
 @Serializable
 data class PartnerPlaystyleModel(
     val roundsObserved: Int = 0,
+    val matchesObserved: Int = 0,
     val trickDeltaEma: Double = 0.0,
     val aggressiveLeadEma: Double = 0.5,
     val nilRiskEma: Double = 0.35,
-    val spadeControlEma: Double = 0.35
+    val spadeControlEma: Double = 0.35,
+    val cutRateEma: Double = 0.25,
+    val highDiscardRateEma: Double = 0.30
 ) {
+    /**
+     * AI decisions only start adapting once the player completes at least [WARMUP_MATCHES] matches in this mode.
+     */
+    val isActive: Boolean
+        get() = matchesObserved >= WARMUP_MATCHES
+
+    val isCapped: Boolean
+        get() = matchesObserved >= MAX_LEARNING_MATCHES
+
     val syncPercent: Int
-        get() = (roundsObserved * 10).coerceIn(0, 100)
+        get() = ((matchesObserved.toDouble() / WARMUP_MATCHES) * 100.0).toInt().coerceIn(0, 100)
 
     val confidence: Double
-        get() = syncPercent / 100.0
+        get() = if (!isActive) {
+            0.0
+        } else {
+            ((matchesObserved - WARMUP_MATCHES + 1).toDouble() / 20.0).coerceIn(0.25, 1.0)
+        }
+
+    val learningStatusLabel: String
+        get() = when {
+            matchesObserved < WARMUP_MATCHES -> "Calibrating ($matchesObserved/$WARMUP_MATCHES games)"
+            matchesObserved >= MAX_LEARNING_MATCHES -> "Learned ($MAX_LEARNING_MATCHES/$MAX_LEARNING_MATCHES games)"
+            else -> "Active ($matchesObserved/$MAX_LEARNING_MATCHES games)"
+        }
 
     val biddingTendencyLabel: String
         get() = when {
@@ -117,6 +151,21 @@ data class PartnerPlaystyleModel(
             else -> "Steady / patient"
         }
 
+    val cutTendencyLabel: String
+        get() = when {
+            roundsObserved == 0 -> "Calibrating..."
+            cutRateEma >= 0.50 -> "Frequent cutter"
+            cutRateEma <= 0.20 -> "Rarely cuts"
+            else -> "Balanced cuts"
+        }
+
+    val discardStyleLabel: String
+        get() = when {
+            roundsObserved == 0 -> "Calibrating..."
+            highDiscardRateEma >= 0.50 -> "Dumps high cards"
+            else -> "Saves high cards"
+        }
+
     val nilCoverLabel: String
         get() = when {
             roundsObserved == 0 -> "Standard"
@@ -125,7 +174,12 @@ data class PartnerPlaystyleModel(
         }
 
     fun updatedWith(obs: PartnerRoundObservation): PartnerPlaystyleModel {
-        val alpha = if (roundsObserved < 2) 0.45 else 0.25
+        if (isCapped) return this
+        val alpha = when {
+            matchesObserved < WARMUP_MATCHES -> 0.40
+            matchesObserved < 25 -> 0.22
+            else -> 0.12
+        }
 
         val nextTrickDelta = if (obs.regularBid != null) {
             val delta = (obs.tricksWon - obs.regularBid).toDouble().coerceIn(-4.0, 4.0)
@@ -155,18 +209,42 @@ data class PartnerPlaystyleModel(
             nilRiskEma
         }
 
-        return PartnerPlaystyleModel(
+        val nextCutRate = if (obs.cutOpportunities > 0) {
+            val rate = (obs.spadeCuts.toDouble() / obs.cutOpportunities).coerceIn(0.0, 1.0)
+            (1.0 - alpha) * cutRateEma + alpha * rate
+        } else {
+            cutRateEma
+        }
+
+        val nextHighDiscard = if (obs.discardOpportunities > 0) {
+            val rate = (obs.highDiscards.toDouble() / obs.discardOpportunities).coerceIn(0.0, 1.0)
+            (1.0 - alpha) * highDiscardRateEma + alpha * rate
+        } else {
+            highDiscardRateEma
+        }
+
+        return copy(
             roundsObserved = roundsObserved + 1,
             trickDeltaEma = nextTrickDelta,
             aggressiveLeadEma = nextAggressiveLead,
             nilRiskEma = nextNilRisk,
-            spadeControlEma = nextSpadeControl
+            spadeControlEma = nextSpadeControl,
+            cutRateEma = nextCutRate,
+            highDiscardRateEma = nextHighDiscard
         )
+    }
+
+    fun withMatchCompleted(): PartnerPlaystyleModel =
+        if (matchesObserved >= MAX_LEARNING_MATCHES) this else copy(matchesObserved = matchesObserved + 1)
+
+    companion object {
+        const val WARMUP_MATCHES = 3
+        const val MAX_LEARNING_MATCHES = 200
     }
 }
 
 /**
- * Persistent player profile record.
+ * Persistent player profile record with combined and per-mode stats & adaptive AI models.
  */
 data class PlayerProfile(
     val id: String,
@@ -177,8 +255,15 @@ data class PlayerProfile(
     val createdAtEpochMs: Long,
     val lastPlayedEpochMs: Long,
     val stats: ProfileStats = ProfileStats(),
-    val partnerModel: PartnerPlaystyleModel = PartnerPlaystyleModel()
-)
+    val statsByMode: Map<GameMode, ProfileStats> = emptyMap(),
+    val partnerModel: PartnerPlaystyleModel = PartnerPlaystyleModel(),
+    val partnerModelsByMode: Map<GameMode, PartnerPlaystyleModel> = emptyMap()
+) {
+    fun statsForMode(mode: GameMode): ProfileStats = statsByMode[mode] ?: ProfileStats()
+
+    fun partnerModelForMode(mode: GameMode): PartnerPlaystyleModel =
+        partnerModelsByMode[mode] ?: if (mode == GameMode.STANDARD) partnerModel else PartnerPlaystyleModel()
+}
 
 /**
  * Represents the active player session in the Lobby and on the Spades table.

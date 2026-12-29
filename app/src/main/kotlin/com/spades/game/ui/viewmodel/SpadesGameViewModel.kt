@@ -670,7 +670,7 @@ class SpadesGameViewModel(
         cancelTurnTimer()
         activeTurnKey = null
 
-        val profileModel = (session as? ActiveSession.SignedIn)?.profile?.partnerModel
+        val profileModel = (session as? ActiveSession.SignedIn)?.profile?.partnerModelForMode(snapshot.gameState.gameMode)
         val restoredState = snapshot.gameState.copy(partnerModel = profileModel)
         val restoredSpeed = runCatching { GameSpeed.valueOf(snapshot.gameSpeedName) }.getOrDefault(GameSpeed.SLOW)
 
@@ -737,14 +737,14 @@ class SpadesGameViewModel(
         _uiState.update { it.copy(authError = null) }
     }
 
-    private fun currentSignedInPartnerModel(): PartnerPlaystyleModel? =
-        (profileRepository.getActiveSession() as? ActiveSession.SignedIn)?.profile?.partnerModel
+    private fun currentSignedInPartnerModel(mode: GameMode = engine.state.gameMode): PartnerPlaystyleModel? =
+        (profileRepository.getActiveSession() as? ActiveSession.SignedIn)?.profile?.partnerModelForMode(mode)
 
     fun createLocalProfile(username: String, pin: String): Boolean {
         return when (val result = profileRepository.createLocalProfile(username, pin)) {
             is AuthResult.Success -> {
                 val session = profileRepository.getActiveSession()
-                engine.setPartnerModel(result.profile.partnerModel)
+                engine.setPartnerModel(result.profile.partnerModelForMode(engine.state.gameMode))
                 _uiState.update {
                     it.copy(
                         activeSession = session,
@@ -767,7 +767,7 @@ class SpadesGameViewModel(
         return when (val result = profileRepository.signInLocal(profileId, pin)) {
             is AuthResult.Success -> {
                 val session = profileRepository.getActiveSession()
-                engine.setPartnerModel(result.profile.partnerModel)
+                engine.setPartnerModel(result.profile.partnerModelForMode(engine.state.gameMode))
                 _uiState.update {
                     it.copy(
                         activeSession = session,
@@ -882,7 +882,7 @@ class SpadesGameViewModel(
         }
         val session = profileRepository.getActiveSession()
         val humanName = session.displayName
-        val partnerModel = (session as? ActiveSession.SignedIn)?.profile?.partnerModel
+        val partnerModel = (session as? ActiveSession.SignedIn)?.profile?.partnerModelForMode(gameMode)
         engine.startNewGame(
             gameMode = gameMode,
             aiDifficulty = aiDifficulty,
@@ -975,6 +975,7 @@ class SpadesGameViewModel(
 
     fun setGameMode(mode: GameMode) {
         engine.setGameMode(mode)
+        engine.setPartnerModel(currentSignedInPartnerModel(mode))
         syncState()
     }
 
@@ -1228,13 +1229,35 @@ class SpadesGameViewModel(
                 matchBagsAccumulated += southCutthroatSummary.bagPoints
             }
 
-            // Update signed-in profile's adaptive AI model after every completed round (partnership modes)
+            // Update signed-in profile's per-mode adaptive AI model after every completed round (partnership modes)
             if (!gs.isCutthroat) {
                 val southLeads = gs.completedTricks.mapNotNull { trick ->
                     trick.plays.firstOrNull()?.takeIf { it.player == PlayerPosition.SOUTH }?.card
                 }
                 val aggressiveLeads = southLeads.count { it.isSpade || it.rank.value >= Rank.QUEEN.value }
                 val spadeLeads = southLeads.count { it.isSpade }
+
+                var cutOpportunities = 0
+                var spadeCuts = 0
+                var discardOpportunities = 0
+                var highDiscards = 0
+                for (trick in gs.completedTricks) {
+                    val leadSuit = trick.leadSuit ?: continue
+                    val southPlay = trick.plays.firstOrNull { it.player == PlayerPosition.SOUTH } ?: continue
+                    val playIdx = trick.plays.indexOfFirst { it.player == PlayerPosition.SOUTH }
+                    if (playIdx > 0 && !leadSuit.isSpade && southPlay.card.suit != leadSuit) {
+                        cutOpportunities++
+                        if (southPlay.card.isSpade) {
+                            spadeCuts++
+                        } else {
+                            discardOpportunities++
+                            if (southPlay.card.rank.value >= Rank.TEN.value) {
+                                highDiscards++
+                            }
+                        }
+                    }
+                }
+
                 val updatedProfile = profileRepository.updatePartnerModel(
                     PartnerRoundObservation(
                         regularBid = (southBid as? Bid.Regular)?.tricks,
@@ -1243,11 +1266,16 @@ class SpadesGameViewModel(
                         nilFailed = isNilBid && southTricks > 0,
                         totalLeads = southLeads.size,
                         aggressiveLeads = aggressiveLeads,
-                        spadeLeads = spadeLeads
-                    )
+                        spadeLeads = spadeLeads,
+                        cutOpportunities = cutOpportunities,
+                        spadeCuts = spadeCuts,
+                        discardOpportunities = discardOpportunities,
+                        highDiscards = highDiscards
+                    ),
+                    mode = gs.gameMode
                 )
                 if (updatedProfile != null) {
-                    engine.setPartnerModel(updatedProfile.partnerModel)
+                    engine.setPartnerModel(updatedProfile.partnerModelForMode(gs.gameMode))
                 }
             }
         }
@@ -1264,7 +1292,7 @@ class SpadesGameViewModel(
             } else {
                 gs.winningTeam == Team.NORTH_SOUTH
             }
-            profileRepository.recordMatchResult(
+            val updatedAfterMatch = profileRepository.recordMatchResult(
                 MatchResultRecord(
                     won = won,
                     teamScore = playerScore,
@@ -1273,9 +1301,13 @@ class SpadesGameViewModel(
                     nilMade = matchNilMade,
                     moonShotsMade = matchMoonShots,
                     tramClaims = matchTramClaims,
-                    bagsAccumulated = matchBagsAccumulated
+                    bagsAccumulated = matchBagsAccumulated,
+                    mode = gs.gameMode
                 )
             )
+            if (updatedAfterMatch != null) {
+                engine.setPartnerModel(updatedAfterMatch.partnerModelForMode(gs.gameMode))
+            }
         }
     }
 

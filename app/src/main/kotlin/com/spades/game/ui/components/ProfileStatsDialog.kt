@@ -2,6 +2,8 @@ package com.spades.game.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +40,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.spades.game.core.model.GameMode
 import com.spades.game.core.profile.ActiveSession
 import com.spades.game.ui.theme.EmeraldFeltDark
 import com.spades.game.ui.theme.GoldAccent
@@ -49,6 +52,7 @@ fun ProfileStatsDialog(
     onDeleteProfile: ((profileId: String, pin: String) -> Boolean)? = null,
     onDismiss: () -> Unit
 ) {
+    var selectedModeFilter by remember { mutableStateOf<GameMode?>(null) } // null = All modes combined
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var deletePinInput by remember { mutableStateOf("") }
     var deletePinError by remember { mutableStateOf<String?>(null) }
@@ -71,7 +75,9 @@ fun ProfileStatsDialog(
                 when (session) {
                     is ActiveSession.SignedIn -> {
                         val profile = session.profile
-                        val stats = profile.stats
+                        val stats = selectedModeFilter?.let { profile.statsForMode(it) } ?: profile.stats
+                        val pm = selectedModeFilter?.let { profile.partnerModelForMode(it) }
+                            ?: profile.partnerModelForMode(GameMode.STANDARD)
 
                         Text(
                             text = "👤 ${profile.username.uppercase()}",
@@ -80,12 +86,41 @@ fun ProfileStatsDialog(
                             color = GoldAccent
                         )
                         Text(
-                            text = "Offline PIN Profile • Career Stats",
+                            text = "Offline PIN Profile • ${selectedModeFilter?.displayName ?: "All Modes"}",
                             fontSize = 11.sp,
                             color = Color.LightGray
                         )
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        // Per-Mode Stats Filter Bar
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            val options: List<GameMode?> = listOf(null) + GameMode.entries
+                            options.forEach { modeOpt ->
+                                val active = modeOpt == selectedModeFilter
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (active) GoldAccent else Color(0x33FFFFFF))
+                                        .clickable { selectedModeFilter = modeOpt }
+                                        .padding(horizontal = 9.dp, vertical = 5.dp)
+                                ) {
+                                    Text(
+                                        text = modeOpt?.displayName ?: "All",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (active) Color.Black else Color.White
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
 
                         // Summary highlight cards
                         Row(
@@ -116,20 +151,27 @@ fun ProfileStatsDialog(
                         HorizontalDivider(color = Color(0x33FFFFFF))
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        val pm = profile.partnerModel
+                        val aiModeLabel = (selectedModeFilter ?: GameMode.STANDARD).displayName
                         Text(
-                            text = "🤖 ADAPTIVE AI LEARNING",
+                            text = "🤖 ADAPTIVE AI ($aiModeLabel)",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color(0xFF80DEEA),
                             modifier = Modifier.fillMaxWidth()
                         )
                         Spacer(modifier = Modifier.height(4.dp))
-                        StatRow("Sync Progress", "${pm.syncPercent}% (${pm.roundsObserved} rds)")
-                        StatRow("Bidding Style", pm.biddingTendencyLabel)
-                        StatRow("Lead Style", pm.playStyleLabel)
-                        StatRow("Partner Nil Cover", pm.nilCoverLabel)
-                        StatRow("Opponent Counter", if (pm.roundsObserved > 0) "Active" else "Calibrating...")
+                        if (selectedModeFilter == GameMode.CUTTHROAT) {
+                            StatRow("Status", "Solo mode (independent bots)")
+                        } else {
+                            StatRow("Learning Status", pm.learningStatusLabel)
+                            StatRow("Rounds Observed", "${pm.roundsObserved} rds")
+                            StatRow("Bidding Style", pm.biddingTendencyLabel)
+                            StatRow("Lead Style", pm.playStyleLabel)
+                            StatRow("Cut Tendency", pm.cutTendencyLabel)
+                            StatRow("Discard Style", pm.discardStyleLabel)
+                            StatRow("Partner Nil Cover", pm.nilCoverLabel)
+                            StatRow("Opponent Counter", if (pm.isActive) "Active" else "After 3 games")
+                        }
 
                         if (onDeleteProfile != null) {
                             Spacer(modifier = Modifier.height(12.dp))
