@@ -94,6 +94,8 @@ import com.spades.game.ui.viewmodel.SpadesGameViewModel
 fun SpadesTableScreen(
     viewModel: SpadesGameViewModel = viewModel(),
     soundManager: SoundManager? = null,
+    tableAnimationsEnabled: Boolean = true,
+    onToggleTableAnimations: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     LaunchedEffect(soundManager) {
@@ -639,6 +641,8 @@ fun SpadesTableScreen(
                 onToggleMute = {
                     viewModel.toggleMute()
                 },
+                tableAnimationsEnabled = tableAnimationsEnabled,
+                onToggleTableAnimations = onToggleTableAnimations,
                 onlineRoomCode = uiState.onlineRoom?.roomCode,
                 onlineInviteUrl = uiState.onlineRoom?.inviteUrl,
                 onShareOnlineInvite = uiState.onlineRoom?.let { room ->

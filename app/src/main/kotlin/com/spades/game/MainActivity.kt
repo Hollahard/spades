@@ -5,11 +5,21 @@ import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
-import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.platform.compositionContext
+import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
+import androidx.core.content.edit
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.spades.game.data.LocalMatchStateRepository
@@ -28,6 +38,7 @@ class MainActivity : ComponentActivity() {
     private var activeViewModel: SpadesGameViewModel? = null
     private var onlineClient: OkHttpOnlineMatchClient? = null
 
+    @OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val localSoundManager = SoundManager(applicationContext)
@@ -36,6 +47,9 @@ class MainActivity : ComponentActivity() {
         val matchStateRepository = LocalMatchStateRepository(applicationContext)
         val tokenStore = SecureTokenStore(applicationContext)
         val matchClient = OkHttpOnlineMatchClient().also { onlineClient = it }
+        val uiPrefs = getSharedPreferences("spades_ui_prefs", MODE_PRIVATE)
+        val initialAnimationsEnabled = uiPrefs.getBoolean("table_animations_enabled", true)
+        val appMotionScale = AppMotionDurationScale(initialAnimationsEnabled)
 
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
@@ -45,7 +59,22 @@ class MainActivity : ComponentActivity() {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
         }
-        setContent {
+
+        // Override Compose's MotionDurationScale so in-app card animations run even when
+        // Android Developer Options has Animator duration scale set to Off (0x).
+        val composeView = ComposeView(this).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+        }
+        setContentView(composeView)
+        val recomposer = window.decorView.createLifecycleAwareWindowRecomposer(
+            coroutineContext = appMotionScale,
+            lifecycle = lifecycle
+        )
+        window.decorView.compositionContext = recomposer
+        composeView.compositionContext = recomposer
+
+        composeView.setContent {
+            var tableAnimationsEnabled by remember { mutableStateOf(initialAnimationsEnabled) }
             SpadesTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -65,7 +94,14 @@ class MainActivity : ComponentActivity() {
                     dispatchInviteIntent(intent, gameViewModel)
                     SpadesTableScreen(
                         viewModel = gameViewModel,
-                        soundManager = localSoundManager
+                        soundManager = localSoundManager,
+                        tableAnimationsEnabled = tableAnimationsEnabled,
+                        onToggleTableAnimations = {
+                            val next = !tableAnimationsEnabled
+                            tableAnimationsEnabled = next
+                            appMotionScale.enabled = next
+                            uiPrefs.edit { putBoolean("table_animations_enabled", next) }
+                        }
                     )
                 }
             }
@@ -107,4 +143,11 @@ class MainActivity : ComponentActivity() {
         soundManager?.release()
         soundManager = null
     }
+}
+
+private class AppMotionDurationScale(
+    @Volatile var enabled: Boolean = true
+) : MotionDurationScale {
+    override val scaleFactor: Float
+        get() = if (enabled) 1f else 0f
 }

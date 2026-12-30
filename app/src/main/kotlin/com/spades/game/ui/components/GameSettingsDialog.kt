@@ -59,6 +59,7 @@ fun GameSettingsDialog(
     turnTimerEnabledInSolo: Boolean = false,
     turnTimerDurationSeconds: Int = 15,
     isMuted: Boolean,
+    tableAnimationsEnabled: Boolean = true,
     onModeSelected: (GameMode) -> Unit,
     onJokerModeSelected: (JokerMode) -> Unit = {},
     onCutthroatBagLimitSelected: (Int) -> Unit = {},
@@ -68,6 +69,7 @@ fun GameSettingsDialog(
     onToggleSoloTimer: (Boolean) -> Unit = {},
     onTimerDurationSelected: (Int) -> Unit = {},
     onToggleMute: () -> Unit,
+    onToggleTableAnimations: (() -> Unit)? = null,
     onlineRoomCode: String? = null,
     onlineInviteUrl: String? = null,
     onShareOnlineInvite: (() -> Unit)? = null,
@@ -474,6 +476,41 @@ fun GameSettingsDialog(
                         fontWeight = FontWeight.Bold,
                         color = if (isMuted) Color(0xFFFF7043) else Color(0xFF81C784)
                     )
+                }
+
+                if (onToggleTableAnimations != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // 5. In-App Card Animations Toggle (independent of Android Developer Options scale)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0x22FFFFFF))
+                            .clickable { onToggleTableAnimations() }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Table Animations",
+                                fontSize = 12.sp,
+                                color = Color.White
+                            )
+                            Text(
+                                text = "Ignores system animator scale",
+                                fontSize = 9.5.sp,
+                                color = Color.LightGray
+                            )
+                        }
+                        Text(
+                            text = if (tableAnimationsEnabled) "✨ ON" else "OFF",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (tableAnimationsEnabled) Color(0xFF81C784) else Color(0xFFFF7043)
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
