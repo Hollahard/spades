@@ -82,7 +82,7 @@ enum class TableTheme(val displayName: String, val description: String) {
 val CardSuitRed = Color(0xFFD32F2F)
 val CardSuitBlack = Color(0xFF1A1A1A)
 val CardFace = Color(0xFFFAF9F6)
-val CardBack = Color(0xFF1B3B6F)
+val CardBack = Color(0xFF1A1C35)
 val CardDisabled = Color(0xFF808080)
 val TurnHighlight = Color(0xFF00E5FF)
 

@@ -6,12 +6,14 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -26,13 +28,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.spades.game.R
 import com.spades.game.ui.theme.GoldAccent
 import kotlin.math.PI
 import kotlin.math.sin
@@ -74,6 +78,7 @@ fun DeckShuffleOverlay(
     ) {
         val t = timeline.value
         val totalCards = 20
+        val cardBackPainter = painterResource(id = R.drawable.card_back)
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -237,28 +242,15 @@ fun DeckShuffleOverlay(
                             .clip(RoundedCornerShape(6.dp))
                             .background(outerBorderColor)
                             .padding(2.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(Color(0xFF142822), Color(0xFF0B1915), Color(0xFF1F3B33))
-                                )
-                            )
-                            .border(1.dp, GoldAccent.copy(alpha = 0.85f), RoundedCornerShape(4.dp)),
+                            .clip(RoundedCornerShape(4.dp)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(width = 38.dp, height = 58.dp)
-                                .border(0.75.dp, GoldAccent.copy(alpha = 0.42f), RoundedCornerShape(3.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "♠",
-                                color = GoldAccent,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                        Image(
+                            painter = cardBackPainter,
+                            contentDescription = null,
+                            contentScale = ContentScale.FillBounds,
+                            modifier = Modifier.fillMaxSize()
+                        )
                     }
                 }
             }
