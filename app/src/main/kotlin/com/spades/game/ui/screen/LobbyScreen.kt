@@ -95,6 +95,8 @@ fun LobbyScreen(
     matchPlayMode: MatchPlayMode = MatchPlayMode.SOLO_AI,
     turnTimerEnabledInSolo: Boolean = false,
     turnTimerDurationSeconds: Int = 15,
+    isMuted: Boolean = false,
+    tableAnimationsEnabled: Boolean = true,
     resumableMatch: SavedMatchSnapshot? = null,
     onlineAuthSession: OnlineSessionCredentials? = null,
     onlineServerUrl: String = OnlineSessionCredentials.DEFAULT_ONLINE_SERVER_URL,
@@ -131,6 +133,8 @@ fun LobbyScreen(
     onTableThemeSelected: (TableTheme) -> Unit = {},
     onToggleSoloTimer: (Boolean) -> Unit = {},
     onTimerDurationSelected: (Int) -> Unit = {},
+    onToggleMute: () -> Unit = {},
+    onToggleTableAnimations: () -> Unit = {},
     onClearError: () -> Unit,
     onStartMatch: (GameMode, AiDifficulty) -> Unit,
     modifier: Modifier = Modifier
@@ -189,6 +193,7 @@ fun LobbyScreen(
     var showStatsDialog by remember { mutableStateOf(false) }
     var showRulesDialog by remember { mutableStateOf(false) }
     var isMatchOptionsExpanded by remember { mutableStateOf(true) }
+    var isOptionsExpanded by remember { mutableStateOf(true) }
     var showProfilesExpanded by remember(activeSession) {
         mutableStateOf(activeSession !is ActiveSession.SignedIn)
     }
@@ -1060,7 +1065,7 @@ fun LobbyScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Match Options: Collapsible Game Mode dropdown (Joker Deck, AI Difficulty, Winning Score, Table Theme, Timer)
+            // Match Options: Collapsible Game Mode dropdown (Joker Deck, AI Difficulty, Winning Score, Table Theme)
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
@@ -1268,91 +1273,203 @@ fun LobbyScreen(
                         color = Color.LightGray.copy(alpha = 0.85f),
                         modifier = Modifier.padding(top = 3.dp)
                     )
+                    }
+                }
+            }
 
-                    Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-                    // Turn Timer Setup (Optional in Solo, Auto-ON in Local & Online Multiplayer)
-                    val isMultiplayer = matchPlayMode.isMultiplayer
-                    val timerEffective = isMultiplayer || turnTimerEnabledInSolo
+            // Options Card: Sound Effects, Table Animations & Turn Timer
+            val isMultiplayer = matchPlayMode.isMultiplayer
+            val timerEffective = isMultiplayer || turnTimerEnabledInSolo
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xCC06231B)),
+                border = BorderStroke(1.dp, Color(0x33FFFFFF))
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0x22FFFFFF))
-                            .then(
-                                if (!isMultiplayer) Modifier.clickable { onToggleSoloTimer(!turnTimerEnabledInSolo) }
-                                else Modifier
-                            )
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                            .clickable { isOptionsExpanded = !isOptionsExpanded }
+                            .padding(vertical = 2.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "TURN TIMER",
+                                text = "OPTIONS",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Black,
+                                color = GoldAccent
+                            )
+                            val soundSummary = if (isMuted) "Sound OFF" else "Sound ON"
+                            val animSummary = if (tableAnimationsEnabled) "Animations ON" else "Animations OFF"
+                            val timerSummary = when {
+                                isMultiplayer -> "Timer AUTO (${turnTimerDurationSeconds}s)"
+                                turnTimerEnabledInSolo -> "Timer ${turnTimerDurationSeconds}s"
+                                else -> "Timer OFF"
+                            }
+                            Text(
+                                text = "$soundSummary • $animSummary • $timerSummary",
+                                fontSize = 9.5.sp,
+                                color = Color.LightGray,
+                                maxLines = 1
+                            )
+                        }
+                        Text(
+                            text = if (isOptionsExpanded) "▲" else "▼",
+                            color = GoldAccent,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    if (isOptionsExpanded) {
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        // Sound Effects Toggle
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(0x22FFFFFF))
+                                .clickable { onToggleMute() }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "SOUND EFFECTS",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.LightGray
                             )
                             Text(
-                                text = if (isMultiplayer) "Auto-enabled with other players" else "Optional when playing solo",
-                                fontSize = 9.5.sp,
-                                color = Color.LightGray.copy(alpha = 0.75f)
+                                text = if (isMuted) "🔇 MUTED" else "🔊 ON",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isMuted) Color(0xFFFF7043) else Color(0xFF81C784)
                             )
                         }
-                        Text(
-                            text = when {
-                                isMultiplayer -> "🔒 AUTO-ON"
-                                turnTimerEnabledInSolo -> "⏱ ON"
-                                else -> "OFF"
-                            },
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (timerEffective) GoldAccent else Color.LightGray
-                        )
-                    }
 
-                    if (timerEffective) {
                         Spacer(modifier = Modifier.height(6.dp))
+
+                        // Table Animations Toggle
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(0x22FFFFFF))
+                                .clickable { onToggleTableAnimations() }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            listOf(10, 15, 20, 30).forEach { seconds ->
-                                ChoicePill(
-                                    label = "${seconds}s",
-                                    selected = seconds == turnTimerDurationSeconds,
-                                    onClick = { onTimerDurationSelected(seconds) },
-                                    modifier = Modifier.weight(1f)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "ANIMATIONS",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.LightGray
+                                )
+                                Text(
+                                    text = "Ignores system animator scale",
+                                    fontSize = 9.5.sp,
+                                    color = Color.LightGray.copy(alpha = 0.75f)
                                 )
                             }
+                            Text(
+                                text = if (tableAnimationsEnabled) "✨ ON" else "OFF",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (tableAnimationsEnabled) Color(0xFF81C784) else Color(0xFFFF7043)
+                            )
                         }
-                    }
 
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Box(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Privacy Policy",
-                            fontSize = 10.sp,
-                            color = Color(0xFF80CBC4),
-                            textDecoration = TextDecoration.Underline,
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        // Turn Timer Setup (Optional in Solo, Auto-ON in Local & Online Multiplayer)
+                        Row(
                             modifier = Modifier
-                                .clickable {
-                                    runCatching {
-                                        context.startActivity(
-                                            Intent(
-                                                Intent.ACTION_VIEW,
-                                                Uri.parse("https://hollahard-spades-server.onrender.com/privacy")
-                                            )
-                                        )
-                                    }
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(0x22FFFFFF))
+                                .then(
+                                    if (!isMultiplayer) Modifier.clickable { onToggleSoloTimer(!turnTimerEnabledInSolo) }
+                                    else Modifier
+                                )
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(
+                                    text = "TURN TIMER",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.LightGray
+                                )
+                                Text(
+                                    text = if (isMultiplayer) "Auto-enabled with other players" else "Optional when playing solo",
+                                    fontSize = 9.5.sp,
+                                    color = Color.LightGray.copy(alpha = 0.75f)
+                                )
+                            }
+                            Text(
+                                text = when {
+                                    isMultiplayer -> "🔒 AUTO-ON"
+                                    turnTimerEnabledInSolo -> "⏱ ON"
+                                    else -> "OFF"
+                                },
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (timerEffective) GoldAccent else Color.LightGray
+                            )
+                        }
+
+                        if (timerEffective) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf(10, 15, 20, 30).forEach { seconds ->
+                                    ChoicePill(
+                                        label = "${seconds}s",
+                                        selected = seconds == turnTimerDurationSeconds,
+                                        onClick = { onTimerDurationSelected(seconds) },
+                                        modifier = Modifier.weight(1f)
+                                    )
                                 }
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Privacy Policy",
+                                fontSize = 10.sp,
+                                color = Color(0xFF80CBC4),
+                                textDecoration = TextDecoration.Underline,
+                                modifier = Modifier
+                                    .clickable {
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent(
+                                                    Intent.ACTION_VIEW,
+                                                    Uri.parse("https://hollahard-spades-server.onrender.com/privacy")
+                                                )
+                                            )
+                                        }
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                 }
             }

@@ -126,6 +126,8 @@ fun SpadesTableScreen(
                 matchPlayMode = uiState.gameState.matchPlayMode,
                 turnTimerEnabledInSolo = uiState.gameState.turnTimerEnabledInSolo,
                 turnTimerDurationSeconds = uiState.gameState.turnTimerDurationSeconds,
+                isMuted = uiState.isMuted,
+                tableAnimationsEnabled = tableAnimationsEnabled,
                 resumableMatch = uiState.resumableMatch,
                 onlineAuthSession = uiState.onlineAuthSession,
                 onlineServerUrl = uiState.onlineServerUrl,
@@ -162,6 +164,8 @@ fun SpadesTableScreen(
                 onTableThemeSelected = viewModel::setTableTheme,
                 onToggleSoloTimer = viewModel::setTurnTimerEnabledInSolo,
                 onTimerDurationSelected = viewModel::setTurnTimerDuration,
+                onToggleMute = { viewModel.toggleMute() },
+                onToggleTableAnimations = { onToggleTableAnimations?.invoke() },
                 onClearError = viewModel::clearAuthError,
                 onStartMatch = { mode, diff -> viewModel.startMatchFromLobby(mode, diff) },
                 modifier = modifier
