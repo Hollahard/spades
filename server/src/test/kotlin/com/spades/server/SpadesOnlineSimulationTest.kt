@@ -263,8 +263,7 @@ class SpadesOnlineSimulationTest {
 
         // Helper to play a turn for any active human seat currently connected
         suspend fun stepHumanTurn(activePlayers: List<SimPlayer>) {
-            activePlayers.forEach { it.drainBuffered() }
-            val ref = activePlayers.firstNotNullOf { it.latestTable }
+            val ref = activePlayers.maxBy { it.latestTable?.stateSeq ?: -1L }.latestTable ?: return
             val actor = activePlayers.firstOrNull { it.seat == ref.currentTurn } ?: return
             val table = actor.latestTable ?: return
             if (table.pausedForSeat != null) return
@@ -301,7 +300,8 @@ class SpadesOnlineSimulationTest {
         // Finish Bidding across all 4 connected humans
         withTimeout(10_000L) {
             while (allPlayers.first().latestTable!!.phase == GamePhase.BIDDING) {
-                val seqBefore = allPlayers.first().latestTable!!.stateSeq
+                allPlayers.forEach { it.drainBuffered() }
+                val seqBefore = allPlayers.maxOf { it.latestTable!!.stateSeq }
                 stepHumanTurn(allPlayers)
                 allPlayers.forEach { p -> p.drainUntil { p.latestTable!!.stateSeq > seqBefore || p.latestTable!!.phase != GamePhase.BIDDING } }
             }
@@ -311,12 +311,12 @@ class SpadesOnlineSimulationTest {
         // Play first 2 tricks with all 4 humans
         withTimeout(15_000L) {
             while ((hostSouth.latestTable?.completedTrickCount ?: 0) < 2) {
-                val ref = hostSouth.latestTable!!
+                allPlayers.forEach { it.drainBuffered() }
+                val ref = allPlayers.maxBy { it.latestTable!!.stateSeq }.latestTable!!
+                val seqBefore = ref.stateSeq
                 if (ref.currentTrick.plays.size == 4) {
-                    val seqBefore = ref.stateSeq
                     allPlayers.forEach { p -> p.drainUntil { p.latestTable!!.stateSeq > seqBefore } }
                 } else {
-                    val seqBefore = ref.stateSeq
                     stepHumanTurn(allPlayers)
                     allPlayers.forEach { p -> p.drainUntil { p.latestTable!!.stateSeq > seqBefore } }
                 }
@@ -336,13 +336,12 @@ class SpadesOnlineSimulationTest {
         withTimeout(20_000L) {
             while ((partnerNorth.latestTable?.completedTrickCount ?: 0) < 6) {
                 activeThree.forEach { it.drainBuffered() }
-                val ref = partnerNorth.latestTable!!
+                val ref = activeThree.maxBy { it.latestTable!!.stateSeq }.latestTable!!
                 assertNull("Voluntary leave must not pause match", ref.pausedForSeat)
+                val seqBefore = ref.stateSeq
                 if (ref.currentTurn == PlayerPosition.SOUTH || ref.currentTrick.plays.size == 4) {
-                    val seqBefore = ref.stateSeq
                     activeThree.forEach { p -> p.drainUntil { p.latestTable!!.stateSeq > seqBefore } }
                 } else {
-                    val seqBefore = ref.stateSeq
                     stepHumanTurn(activeThree)
                     activeThree.forEach { p -> p.drainUntil { p.latestTable!!.stateSeq > seqBefore } }
                 }
@@ -373,12 +372,11 @@ class SpadesOnlineSimulationTest {
         withTimeout(25_000L) {
             while (hostSouth.latestTable!!.phase == GamePhase.PLAYING) {
                 allPlayers.forEach { it.drainBuffered() }
-                val ref = hostSouth.latestTable!!
+                val ref = allPlayers.maxBy { it.latestTable!!.stateSeq }.latestTable!!
+                val seqBefore = ref.stateSeq
                 if (ref.currentTrick.plays.size == 4) {
-                    val seqBefore = ref.stateSeq
                     allPlayers.forEach { p -> p.drainUntil { p.latestTable!!.stateSeq > seqBefore || p.latestTable!!.phase != GamePhase.PLAYING } }
                 } else {
-                    val seqBefore = ref.stateSeq
                     stepHumanTurn(allPlayers)
                     allPlayers.forEach { p -> p.drainUntil { p.latestTable!!.stateSeq > seqBefore || p.latestTable!!.phase != GamePhase.PLAYING } }
                 }

@@ -14,12 +14,14 @@ import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
+import io.ktor.server.http.content.staticFiles
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.origin
 import io.ktor.server.request.host
 import io.ktor.server.request.port
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
+import io.ktor.server.response.respondRedirect
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
@@ -36,6 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.io.File
 import java.util.UUID
 
 fun main() {
@@ -69,6 +72,16 @@ fun Application.configureSpadesServer(
     }
 
     routing {
+        val webDistDir = listOf(File("web/dist"), File("../web/dist")).firstOrNull { it.isDirectory }
+        if (webDistDir != null) {
+            get("/") {
+                call.respondRedirect("/play/")
+            }
+            staticFiles("/play", webDistDir) {
+                default("index.html")
+            }
+        }
+
         get("/health") {
             call.respond(mapOf("status" to "ok", "rooms" to roomManager.activeRoomCount().toString()))
         }
@@ -128,6 +141,7 @@ fun Application.configureSpadesServer(
                     .card { max-width:420px; margin:0 auto; background:#0D3B2E; border:2px solid #FFD700; border-radius:16px; padding:24px; }
                     .code { font-size:28px; font-weight:900; color:#FFD700; letter-spacing:2px; margin:12px 0; }
                     .btn { display:inline-block; background:#FFD700; color:#000; font-weight:800; padding:12px 24px; border-radius:10px; text-decoration:none; margin-top:12px; }
+                    .btn-web { display:inline-block; background:#1565C0; color:#fff; font-weight:800; padding:12px 24px; border-radius:10px; text-decoration:none; margin-top:10px; }
                     p { color:#d7e7e0; font-size:14px; line-height:1.5; }
                   </style>
                 </head>
@@ -136,8 +150,10 @@ fun Application.configureSpadesServer(
                     <h2>♠ HollaHard Spades Invite</h2>
                     <p>You've been invited to a private Friends-Only Spades booth <strong>(Beta)</strong>.</p>
                     <div class="code">$safeCode</div>
-                    <a class="btn" href="$deepLink">Open HollaHard Spades</a>
-                    <p style="margin-top:18px;">No app open? Launch <strong>HollaHard Spades</strong>, open the <strong>Friends</strong> tab, enter your name, and join code <strong>$safeCode</strong>.</p>
+                    <a class="btn" href="$deepLink">Open HollaHard Spades App</a>
+                    <br />
+                    <a class="btn-web" href="/play/?code=$safeCode">Play in Browser (iPhone / Web)</a>
+                    <p style="margin-top:18px;">On iPhone? Tap <strong>Play in Browser</strong>, then tap Safari's <strong>Share → Add to Home Screen</strong> to install the game for free.</p>
                   </div>
                 </body>
                 </html>
@@ -244,7 +260,8 @@ fun Application.configureSpadesServer(
 
         webSocket("/ws/table") {
             val authHeader = call.request.headers[HttpHeaders.Authorization]
-            val bearer = authHeader?.removePrefix("Bearer ")?.trim()
+            val bearer = authHeader?.removePrefix("Bearer ")?.trim()?.takeIf { it.isNotEmpty() }
+                ?: call.request.queryParameters["token"]?.trim()?.takeIf { it.isNotEmpty() }
             val claims = bearer?.let { tokenService.verifyAccessToken(it) }
             if (claims == null) {
                 close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Missing or invalid bearer token"))

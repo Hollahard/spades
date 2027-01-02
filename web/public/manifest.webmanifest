@@ -1,0 +1,25 @@
+{
+  "name": "HollaHard Spades",
+  "short_name": "Spades",
+  "description": "Play classic Spades solo against smart AI or in private invite-only rooms with friends (Beta).",
+  "start_url": "/play/",
+  "scope": "/play/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#09261E",
+  "theme_color": "#09261E",
+  "icons": [
+    {
+      "src": "/play/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/play/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
