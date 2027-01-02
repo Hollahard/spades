@@ -203,8 +203,8 @@ fun LobbyScreen(
     // Stats preview dialog, Game Rules dialog, collapsible Game Mode options & profile switcher
     var showStatsDialog by remember { mutableStateOf(false) }
     var showRulesDialog by remember { mutableStateOf(false) }
-    var isMatchOptionsExpanded by remember { mutableStateOf(true) }
-    var isOptionsExpanded by remember { mutableStateOf(true) }
+    var isMatchOptionsExpanded by remember { mutableStateOf(false) }
+    var isOptionsExpanded by remember { mutableStateOf(false) }
     var showProfilesExpanded by remember(activeSession) {
         mutableStateOf(activeSession !is ActiveSession.SignedIn)
     }
