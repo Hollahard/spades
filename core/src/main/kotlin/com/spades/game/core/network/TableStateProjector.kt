@@ -51,7 +51,7 @@ object TableStateProjector {
             targetWinningScore = engineState.targetWinningScore,
             houseRules = rules,
             disconnectPolicy = disconnectPolicy,
-            turnTimerDurationSeconds = engineState.turnTimerDurationSeconds,
+            turnTimerDurationSeconds = engineState.activeTurnTimerSeconds,
             roundNumber = engineState.roundNumber,
             phase = engineState.phase,
             dealer = engineState.dealer,

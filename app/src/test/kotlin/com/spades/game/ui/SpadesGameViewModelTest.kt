@@ -234,29 +234,29 @@ class SpadesGameViewModelTest {
         assertFalse(viewModel.uiState.value.gameState.isTurnTimerEffective)
         assertNull(viewModel.uiState.value.remainingTurnSeconds)
 
-        // Enabling solo timer pops up 18s countdown on South's turn
+        // Enabling solo timer pops up 33s countdown during bidding on South's turn
         viewModel.setTurnTimerEnabledInSolo(true)
         testDispatcher.scheduler.runCurrent()
-        assertEquals(18, viewModel.uiState.value.remainingTurnSeconds)
+        assertEquals(33, viewModel.uiState.value.remainingTurnSeconds)
 
-        // Advance 5 seconds -> 13 seconds remaining
+        // Advance 5 seconds -> 28 seconds remaining
         testDispatcher.scheduler.advanceTimeBy(5_000L)
         testDispatcher.scheduler.runCurrent()
-        assertEquals(13, viewModel.uiState.value.remainingTurnSeconds)
+        assertEquals(28, viewModel.uiState.value.remainingTurnSeconds)
 
         // Disable solo timer before advancing remaining time so we test multiplayer auto-enable next
         viewModel.setTurnTimerEnabledInSolo(false)
         testDispatcher.scheduler.runCurrent()
         assertNull(viewModel.uiState.value.remainingTurnSeconds)
 
-        // Switching to ONLINE_MULTIPLAYER forces timer ON automatically and auto-bids on expiry
+        // Switching to ONLINE_MULTIPLAYER forces timer ON automatically (33s for bidding) and auto-bids on expiry
         viewModel.setMatchPlayMode(MatchPlayMode.ONLINE_MULTIPLAYER)
         testDispatcher.scheduler.runCurrent()
         assertTrue(viewModel.uiState.value.gameState.isTurnTimerEffective)
-        assertEquals(18, viewModel.uiState.value.remainingTurnSeconds)
+        assertEquals(33, viewModel.uiState.value.remainingTurnSeconds)
 
-        // Switch back to SOLO_AI right after advancing 18s to observe South's bid registered
-        testDispatcher.scheduler.advanceTimeBy(18_000L)
+        // Switch back to SOLO_AI right after advancing 33s to observe South's bid registered
+        testDispatcher.scheduler.advanceTimeBy(33_000L)
         testDispatcher.scheduler.runCurrent()
         assertNotNull(viewModel.uiState.value.gameState.bids[PlayerPosition.SOUTH])
 
@@ -350,6 +350,40 @@ class SpadesGameViewModelTest {
         assertNull(state.toastMessage)
         assertNull(state.selectedCard)
         assertFalse(state.isBotThinking)
+    }
+
+    @Test
+    fun userPreferences_persistAcrossViewModelRestarts_andVerySlowSpeedIsAvailable() = runTest {
+        val prefsRepo = com.spades.game.data.InMemoryUserPreferencesRepository()
+        val vm1 = SpadesGameViewModel(
+            defaultSpeed = GameSpeed.INSTANT,
+            userPreferencesRepository = prefsRepo,
+            initialScreen = AppScreen.LOBBY
+        )
+        vm1.setGameMode(GameMode.MIRROR)
+        vm1.setJokerMode(com.spades.game.core.model.JokerMode.THREE_JOKERS_DEUCE)
+        vm1.setTargetWinningScore(200)
+        vm1.setAiDifficulty(com.spades.game.core.ai.AiDifficulty.MEDIUM)
+        vm1.setTableTheme(com.spades.game.ui.theme.TableTheme.STEEL_LOUNGE)
+        vm1.setGameSpeed(GameSpeed.VERY_SLOW)
+        vm1.setTurnTimerEnabledInSolo(true)
+        vm1.toggleMute()
+
+        val vm2 = SpadesGameViewModel(
+            defaultSpeed = GameSpeed.SLOW,
+            userPreferencesRepository = prefsRepo,
+            initialScreen = AppScreen.LOBBY
+        )
+        val ui = vm2.uiState.value
+        assertEquals(GameMode.MIRROR, ui.gameState.gameMode)
+        assertEquals(com.spades.game.core.model.JokerMode.THREE_JOKERS_DEUCE, ui.gameState.jokerMode)
+        assertEquals(200, ui.gameState.targetWinningScore)
+        assertEquals(com.spades.game.core.ai.AiDifficulty.MEDIUM, ui.gameState.aiDifficulty)
+        assertEquals(com.spades.game.ui.theme.TableTheme.STEEL_LOUNGE, ui.tableTheme)
+        assertEquals(GameSpeed.VERY_SLOW, ui.gameSpeed)
+        assertEquals("0.1x", ui.gameSpeed.label)
+        assertTrue(ui.gameState.turnTimerEnabledInSolo)
+        assertTrue(ui.isMuted)
     }
 
     @Test

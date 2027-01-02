@@ -24,6 +24,7 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.spades.game.data.LocalMatchStateRepository
 import com.spades.game.data.LocalProfileRepository
+import com.spades.game.data.LocalUserPreferencesRepository
 import com.spades.game.data.SecureTokenStore
 import com.spades.game.network.OkHttpOnlineMatchClient
 import com.spades.game.ui.audio.SoundManager
@@ -45,6 +46,7 @@ class MainActivity : ComponentActivity() {
         soundManager = localSoundManager
         val profileRepository = LocalProfileRepository(applicationContext)
         val matchStateRepository = LocalMatchStateRepository(applicationContext)
+        val userPreferencesRepository = LocalUserPreferencesRepository(applicationContext)
         val tokenStore = SecureTokenStore(applicationContext)
         val matchClient = OkHttpOnlineMatchClient().also { onlineClient = it }
         val uiPrefs = getSharedPreferences("spades_ui_prefs", MODE_PRIVATE)
@@ -85,6 +87,7 @@ class MainActivity : ComponentActivity() {
                             soundManager = localSoundManager,
                             profileRepository = profileRepository,
                             matchStateRepository = matchStateRepository,
+                            userPreferencesRepository = userPreferencesRepository,
                             onlineMatchClient = matchClient,
                             onlineCredentialStore = tokenStore,
                             initialScreen = AppScreen.WELCOME

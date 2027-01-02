@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -158,8 +159,10 @@ fun SpadesTableScreen(
                 onLeaveOnlineRoom = viewModel::leaveOnlineRoom,
                 onClearPendingInvite = viewModel::clearPendingInviteCode,
                 onClearOnlineError = viewModel::clearOnlineError,
+                onGameModeSelected = viewModel::setGameMode,
                 onJokerModeSelected = viewModel::setJokerMode,
                 onCutthroatBagLimitSelected = viewModel::setCutthroatBagLimit,
+                onDifficultySelected = viewModel::setAiDifficulty,
                 onTargetWinningScoreSelected = viewModel::setTargetWinningScore,
                 onTableThemeSelected = viewModel::setTableTheme,
                 onToggleSoloTimer = viewModel::setTurnTimerEnabledInSolo,
@@ -274,9 +277,10 @@ fun SpadesTableScreen(
                 isLandscape = isLandscape,
                 onToggleSpeed = {
                     val nextSpeed = when (uiState.gameSpeed) {
+                        GameSpeed.VERY_SLOW -> GameSpeed.SLOW
                         GameSpeed.SLOW -> GameSpeed.NORMAL
                         GameSpeed.NORMAL -> GameSpeed.INSTANT
-                        GameSpeed.INSTANT -> GameSpeed.SLOW
+                        GameSpeed.INSTANT -> GameSpeed.VERY_SLOW
                     }
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     viewModel.setGameSpeed(nextSpeed)
@@ -356,21 +360,34 @@ fun SpadesTableScreen(
                 }
             }
 
-            // 2. Partner / Top Seat
-            PlayerBadgeView(
-                position = topSeat,
-                cardCount = gs.cardCountFor(topSeat),
-                bid = gs.bids[topSeat],
-                tricksWon = gs.tricksWon[topSeat] ?: 0,
-                isTurn = gs.currentTurn == topSeat,
-                isCompact = isLandscape,
-                playerName = gs.badgeNameFor(topSeat),
-                viewerSeat = viewerSeat,
-                isCutthroat = gs.isCutthroat,
-                cutthroatScore = gs.playerScores[topSeat],
-                cutthroatBags = gs.playerBags[topSeat],
-                modifier = Modifier.padding(top = if (isLandscape) 0.dp else 4.dp)
-            )
+            // 2. Partner / Top Seat (badge stays centered; timer circle floats on LEFT)
+            Box(
+                modifier = Modifier.padding(top = if (isLandscape) 0.dp else 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                PlayerBadgeView(
+                    position = topSeat,
+                    cardCount = gs.cardCountFor(topSeat),
+                    bid = gs.bids[topSeat],
+                    tricksWon = gs.tricksWon[topSeat] ?: 0,
+                    isTurn = gs.currentTurn == topSeat,
+                    isCompact = isLandscape,
+                    playerName = gs.badgeNameFor(topSeat),
+                    viewerSeat = viewerSeat,
+                    isCutthroat = gs.isCutthroat,
+                    cutthroatScore = gs.playerScores[topSeat],
+                    cutthroatBags = gs.playerBags[topSeat]
+                )
+                if (gs.currentTurn == topSeat) {
+                    TurnTimerPopup(
+                        remainingSeconds = uiState.remainingTurnSeconds,
+                        totalSeconds = uiState.turnTimerTotalSeconds,
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .offset(x = (-42).dp)
+                    )
+                }
+            }
 
             // 3. Center Table Area (Left, Trick Center, Right)
             BoxWithConstraints(
@@ -388,21 +405,32 @@ fun SpadesTableScreen(
                     minOf(maxCircleW, maxCircleH, 212.dp)
                 }
 
-                // Left Opponent
-                PlayerBadgeView(
-                    position = leftSeat,
-                    cardCount = gs.cardCountFor(leftSeat),
-                    bid = gs.bids[leftSeat],
-                    tricksWon = gs.tricksWon[leftSeat] ?: 0,
-                    isTurn = gs.currentTurn == leftSeat,
-                    isCompact = true,
-                    playerName = gs.badgeNameFor(leftSeat),
-                    viewerSeat = viewerSeat,
-                    isCutthroat = gs.isCutthroat,
-                    cutthroatScore = gs.playerScores[leftSeat],
-                    cutthroatBags = gs.playerBags[leftSeat],
+                // Left Opponent (West — timer shown on RIGHT of badge)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.align(Alignment.CenterStart)
-                )
+                ) {
+                    PlayerBadgeView(
+                        position = leftSeat,
+                        cardCount = gs.cardCountFor(leftSeat),
+                        bid = gs.bids[leftSeat],
+                        tricksWon = gs.tricksWon[leftSeat] ?: 0,
+                        isTurn = gs.currentTurn == leftSeat,
+                        isCompact = true,
+                        playerName = gs.badgeNameFor(leftSeat),
+                        viewerSeat = viewerSeat,
+                        isCutthroat = gs.isCutthroat,
+                        cutthroatScore = gs.playerScores[leftSeat],
+                        cutthroatBags = gs.playerBags[leftSeat]
+                    )
+                    if (gs.currentTurn == leftSeat) {
+                        TurnTimerPopup(
+                            remainingSeconds = uiState.remainingTurnSeconds,
+                            totalSeconds = uiState.turnTimerTotalSeconds
+                        )
+                    }
+                }
 
                 // Active Trick Center (with Book announcement above table & sweep animation)
                 TrickCenterView(
@@ -421,21 +449,32 @@ fun SpadesTableScreen(
                     modifier = Modifier.align(Alignment.Center)
                 )
 
-                // Right Opponent
-                PlayerBadgeView(
-                    position = rightSeat,
-                    cardCount = gs.cardCountFor(rightSeat),
-                    bid = gs.bids[rightSeat],
-                    tricksWon = gs.tricksWon[rightSeat] ?: 0,
-                    isTurn = gs.currentTurn == rightSeat,
-                    isCompact = true,
-                    playerName = gs.badgeNameFor(rightSeat),
-                    viewerSeat = viewerSeat,
-                    isCutthroat = gs.isCutthroat,
-                    cutthroatScore = gs.playerScores[rightSeat],
-                    cutthroatBags = gs.playerBags[rightSeat],
+                // Right Opponent (East — timer shown on LEFT of badge)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.align(Alignment.CenterEnd)
-                )
+                ) {
+                    if (gs.currentTurn == rightSeat) {
+                        TurnTimerPopup(
+                            remainingSeconds = uiState.remainingTurnSeconds,
+                            totalSeconds = uiState.turnTimerTotalSeconds
+                        )
+                    }
+                    PlayerBadgeView(
+                        position = rightSeat,
+                        cardCount = gs.cardCountFor(rightSeat),
+                        bid = gs.bids[rightSeat],
+                        tricksWon = gs.tricksWon[rightSeat] ?: 0,
+                        isTurn = gs.currentTurn == rightSeat,
+                        isCompact = true,
+                        playerName = gs.badgeNameFor(rightSeat),
+                        viewerSeat = viewerSeat,
+                        isCutthroat = gs.isCutthroat,
+                        cutthroatScore = gs.playerScores[rightSeat],
+                        cutthroatBags = gs.playerBags[rightSeat]
+                    )
+                }
 
                 // Animated riffle deck-shuffle overlay centered over the table between hands
                 DeckShuffleOverlay(
@@ -507,27 +546,34 @@ fun SpadesTableScreen(
                     modifier = Modifier.padding(bottom = 4.dp)
                 )
 
-                // Turn Timer Popup (appears on active player turn when enabled or in multiplayer)
-                TurnTimerPopup(
-                    remainingSeconds = uiState.remainingTurnSeconds,
-                    totalSeconds = uiState.turnTimerTotalSeconds,
-                    modifier = Modifier.padding(bottom = 4.dp)
-                )
-
-                PlayerBadgeView(
-                    position = viewerSeat,
-                    cardCount = myHand.size,
-                    bid = gs.bids[viewerSeat],
-                    tricksWon = gs.tricksWon[viewerSeat] ?: 0,
-                    isTurn = gs.currentTurn == viewerSeat,
-                    isCompact = isLandscape,
-                    playerName = gs.rawNameFor(viewerSeat),
-                    viewerSeat = viewerSeat,
-                    isCutthroat = gs.isCutthroat,
-                    cutthroatScore = gs.playerScores[viewerSeat],
-                    cutthroatBags = gs.playerBags[viewerSeat],
-                    modifier = Modifier.padding(bottom = if (isLandscape) 2.dp else 4.dp)
-                )
+                // South Player Badge (badge stays centered; timer circle floats on LEFT)
+                Box(
+                    modifier = Modifier.padding(bottom = if (isLandscape) 2.dp else 4.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    PlayerBadgeView(
+                        position = viewerSeat,
+                        cardCount = myHand.size,
+                        bid = gs.bids[viewerSeat],
+                        tricksWon = gs.tricksWon[viewerSeat] ?: 0,
+                        isTurn = gs.currentTurn == viewerSeat,
+                        isCompact = isLandscape,
+                        playerName = gs.rawNameFor(viewerSeat),
+                        viewerSeat = viewerSeat,
+                        isCutthroat = gs.isCutthroat,
+                        cutthroatScore = gs.playerScores[viewerSeat],
+                        cutthroatBags = gs.playerBags[viewerSeat]
+                    )
+                    if (gs.currentTurn == viewerSeat) {
+                        TurnTimerPopup(
+                            remainingSeconds = uiState.remainingTurnSeconds,
+                            totalSeconds = uiState.turnTimerTotalSeconds,
+                            modifier = Modifier
+                                .align(Alignment.CenterStart)
+                                .offset(x = (-42).dp)
+                        )
+                    }
+                }
 
                 // Bidding Controls (with Blind Nil unseen prompt, explicit Place Bid confirmation, and mode rules)
                 if (gs.phase == GamePhase.BIDDING && gs.currentTurn == viewerSeat && !uiState.isShuffling) {

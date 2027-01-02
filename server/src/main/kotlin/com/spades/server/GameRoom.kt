@@ -673,7 +673,11 @@ class GameRoom(
 
     private fun startHumanTurnTimerLocked(expectedSeat: PlayerPosition) {
         turnTimerJob?.cancel()
-        val total = config.turnTimeoutSeconds
+        val total = if (engine.state.phase == GamePhase.BIDDING) {
+            config.biddingTimeoutSeconds
+        } else {
+            config.turnTimeoutSeconds
+        }
         remainingTurnSeconds = total
         val capturedSeq = stateSeq
 

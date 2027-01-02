@@ -39,6 +39,7 @@ data class SpadesGameState(
     val matchPlayMode: MatchPlayMode = MatchPlayMode.SOLO_AI,
     val turnTimerEnabledInSolo: Boolean = false,
     val turnTimerDurationSeconds: Int = 18,
+    val biddingTimerDurationSeconds: Int = 33,
     val allowNil: Boolean = true,
     val allowBlindNil: Boolean = true,
     val bagPenaltyEnabled: Boolean = true,
@@ -75,6 +76,8 @@ data class SpadesGameState(
     val isBiddingComplete: Boolean get() = bids.size == 4
     val humanHand: List<Card> get() = hands[PlayerPosition.SOUTH] ?: emptyList()
     val isTurnTimerEffective: Boolean get() = matchPlayMode.isMultiplayer || turnTimerEnabledInSolo
+    val activeTurnTimerSeconds: Int
+        get() = if (phase == GamePhase.BIDDING) biddingTimerDurationSeconds else turnTimerDurationSeconds
 
     fun rawNameFor(position: PlayerPosition): String =
         playerNames[position] ?: position.displayName

@@ -128,8 +128,10 @@ fun LobbyScreen(
     onLeaveOnlineRoom: () -> Unit = {},
     onClearPendingInvite: () -> Unit = {},
     onClearOnlineError: () -> Unit = {},
+    onGameModeSelected: (GameMode) -> Unit = {},
     onJokerModeSelected: (JokerMode) -> Unit = {},
     onCutthroatBagLimitSelected: (Int) -> Unit = {},
+    onDifficultySelected: (AiDifficulty) -> Unit = {},
     onTargetWinningScoreSelected: (Int) -> Unit = {},
     onTableThemeSelected: (TableTheme) -> Unit = {},
     onToggleSoloTimer: (Boolean) -> Unit = {},
@@ -155,9 +157,9 @@ fun LobbyScreen(
             selectedTab = LobbyTab.ONLINE
         }
     }
-    var selectedMode by remember { mutableStateOf(initialMode) }
+    var selectedMode by remember(initialMode) { mutableStateOf(initialMode) }
     var selectedJokerMode by remember(initialJokerMode) { mutableStateOf(initialJokerMode) }
-    var selectedDifficulty by remember { mutableStateOf(initialDifficulty) }
+    var selectedDifficulty by remember(initialDifficulty) { mutableStateOf(initialDifficulty) }
 
     // Guest input state
     var guestNameInput by remember(activeSession) {
@@ -1146,7 +1148,10 @@ fun LobbyScreen(
                             ChoicePill(
                                 label = mode.displayName,
                                 selected = selected,
-                                onClick = { selectedMode = mode }
+                                onClick = {
+                                    selectedMode = mode
+                                    onGameModeSelected(mode)
+                                }
                             )
                         }
                     }
@@ -1224,7 +1229,10 @@ fun LobbyScreen(
                             ChoicePill(
                                 label = diff.displayName,
                                 selected = diff == selectedDifficulty,
-                                onClick = { selectedDifficulty = diff },
+                                onClick = {
+                                    selectedDifficulty = diff
+                                    onDifficultySelected(diff)
+                                },
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -1423,7 +1431,7 @@ fun LobbyScreen(
                                     color = Color.LightGray
                                 )
                                 Text(
-                                    text = if (isMultiplayer) "Auto-enabled with other players" else "Optional when playing solo",
+                                    text = if (isMultiplayer) "Auto-ON (33s bid / ${turnTimerDurationSeconds}s play)" else "Solo optional (33s bid / ${turnTimerDurationSeconds}s play)",
                                     fontSize = 9.5.sp,
                                     color = Color.LightGray.copy(alpha = 0.75f)
                                 )

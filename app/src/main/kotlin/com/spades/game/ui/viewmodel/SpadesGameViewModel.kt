@@ -47,8 +47,11 @@ import com.spades.game.core.state.SavedMatchSnapshot
 import com.spades.game.core.state.SpadesEngine
 import com.spades.game.core.state.SpadesGameState
 import com.spades.game.data.InMemoryOnlineCredentialStore
+import com.spades.game.data.InMemoryUserPreferencesRepository
 import com.spades.game.data.OnlineCredentialStore
 import com.spades.game.data.OnlineSessionCredentials
+import com.spades.game.data.UserPreferences
+import com.spades.game.data.UserPreferencesRepository
 import com.spades.game.network.OkHttpOnlineMatchClient
 import com.spades.game.network.OnlineMatchClient
 import com.spades.game.network.OnlineSocketEvent
@@ -66,7 +69,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 enum class GameSpeed(val label: String, val delayMs: Long) {
-    SLOW("0.3x", 1600L),    // Default: relaxed pace allowing all plays & animations to be seen
+    VERY_SLOW("0.1x", 3200L), // Extra-slow pace for studying every single play
+    SLOW("0.3x", 1600L),      // Default: relaxed pace allowing all plays & animations to be seen
     NORMAL("1x", 650L),
     INSTANT("⚡", 0L)
 }
@@ -125,6 +129,7 @@ class SpadesGameViewModel(
     var soundManager: SoundManager? = null,
     private val profileRepository: ProfileRepository = InMemoryProfileRepository(),
     private val matchStateRepository: MatchStateRepository = InMemoryMatchStateRepository(),
+    private val userPreferencesRepository: UserPreferencesRepository = InMemoryUserPreferencesRepository(),
     private val onlineMatchClient: OnlineMatchClient = OkHttpOnlineMatchClient(),
     private val onlineCredentialStore: OnlineCredentialStore = InMemoryOnlineCredentialStore(),
     initialScreen: AppScreen = AppScreen.TABLE
@@ -171,6 +176,28 @@ class SpadesGameViewModel(
     private var matchRecorded: Boolean = false
 
     init {
+        val savedPrefs = userPreferencesRepository.load()
+        val restoredSpeed = savedPrefs.gameSpeedName
+            ?.let { runCatching { GameSpeed.valueOf(it) }.getOrNull() }
+            ?: defaultSpeed
+        currentSpeed = restoredSpeed
+        soundManager?.isMuted = savedPrefs.isMuted
+        engine.setGameMode(savedPrefs.gameMode)
+        engine.setJokerMode(savedPrefs.jokerMode)
+        engine.setCutthroatBagLimit(savedPrefs.cutthroatBagLimit)
+        engine.setAiDifficulty(savedPrefs.aiDifficulty)
+        engine.setTargetWinningScore(savedPrefs.targetWinningScore)
+        engine.setTurnTimerEnabledInSolo(savedPrefs.turnTimerEnabledInSolo)
+        engine.setTurnTimerDurationSeconds(savedPrefs.turnTimerDurationSeconds)
+        _uiState.update {
+            it.copy(
+                gameState = engine.state,
+                gameSpeed = restoredSpeed,
+                tableTheme = savedPrefs.tableTheme,
+                isMuted = savedPrefs.isMuted,
+                turnTimerTotalSeconds = engine.state.activeTurnTimerSeconds
+            )
+        }
         if (initialScreen == AppScreen.TABLE) {
             startNewGame()
         }
@@ -179,6 +206,25 @@ class SpadesGameViewModel(
                 handleOnlineSocketEvent(event)
             }
         }
+    }
+
+    private fun persistPreferences() {
+        val gs = engine.state
+        val ui = _uiState.value
+        userPreferencesRepository.save(
+            UserPreferences(
+                gameMode = gs.gameMode,
+                jokerMode = gs.jokerMode,
+                cutthroatBagLimit = gs.cutthroatBagLimit,
+                aiDifficulty = gs.aiDifficulty,
+                targetWinningScore = gs.targetWinningScore,
+                tableTheme = ui.tableTheme,
+                turnTimerEnabledInSolo = gs.turnTimerEnabledInSolo,
+                turnTimerDurationSeconds = gs.turnTimerDurationSeconds,
+                isMuted = ui.isMuted,
+                gameSpeedName = currentSpeed.name
+            )
+        )
     }
 
     // --- Navigation & Profile Actions ---
@@ -999,36 +1045,43 @@ class SpadesGameViewModel(
     fun setGameSpeed(speed: GameSpeed) {
         currentSpeed = speed
         _uiState.update { it.copy(gameSpeed = speed) }
+        persistPreferences()
     }
 
     fun setTableTheme(theme: TableTheme) {
         _uiState.update { it.copy(tableTheme = theme) }
+        persistPreferences()
     }
 
     fun setGameMode(mode: GameMode) {
         engine.setGameMode(mode)
         engine.setPartnerModel(currentSignedInPartnerModel(mode))
         syncState()
+        persistPreferences()
     }
 
     fun setJokerMode(jokerMode: JokerMode) {
         engine.setJokerMode(jokerMode)
         syncState()
+        persistPreferences()
     }
 
     fun setCutthroatBagLimit(bagLimit: Int) {
         engine.setCutthroatBagLimit(bagLimit)
         syncState()
+        persistPreferences()
     }
 
     fun setAiDifficulty(difficulty: AiDifficulty) {
         engine.setAiDifficulty(difficulty)
         syncState()
+        persistPreferences()
     }
 
     fun setTargetWinningScore(score: Int) {
         engine.setTargetWinningScore(score)
         syncState()
+        persistPreferences()
     }
 
     fun setMatchPlayMode(playMode: MatchPlayMode) {
@@ -1041,18 +1094,21 @@ class SpadesGameViewModel(
         engine.setTurnTimerEnabledInSolo(enabled)
         activeTurnKey = null
         syncState()
+        persistPreferences()
     }
 
     fun setTurnTimerDuration(seconds: Int) {
         engine.setTurnTimerDurationSeconds(seconds)
         activeTurnKey = null
         syncState()
+        persistPreferences()
     }
 
     fun toggleMute(): Boolean {
         val newMuted = !(soundManager?.isMuted ?: false)
         soundManager?.isMuted = newMuted
         _uiState.update { it.copy(isMuted = newMuted) }
+        persistPreferences()
         return newMuted
     }
 
@@ -1408,7 +1464,7 @@ class SpadesGameViewModel(
                 isHumanTurn = isHuman,
                 isTramAvailable = canTram,
                 isTramAdvisoryVisible = showTramAdvisory,
-                turnTimerTotalSeconds = gs.turnTimerDurationSeconds,
+                turnTimerTotalSeconds = gs.activeTurnTimerSeconds,
                 selectedCard = if (it.selectedCard !in hand) null else it.selectedCard
             )
         }
@@ -1432,9 +1488,10 @@ class SpadesGameViewModel(
             return
         }
 
-        val turnKey = "${gs.roundNumber}-${gs.phase}-${gs.currentTurn}-${gs.currentTrick.trickNumber}-${gs.bids.size}-${gs.currentTrick.plays.size}-${gs.turnTimerDurationSeconds}"
+        val activeDuration = gs.activeTurnTimerSeconds
+        val turnKey = "${gs.roundNumber}-${gs.phase}-${gs.currentTurn}-${gs.currentTrick.trickNumber}-${gs.bids.size}-${gs.currentTrick.plays.size}-$activeDuration"
         if (turnKey != activeTurnKey || turnTimerJob?.isActive != true) {
-            startTurnCountdown(turnKey, gs.turnTimerDurationSeconds)
+            startTurnCountdown(turnKey, activeDuration)
         }
     }
 
@@ -1566,6 +1623,7 @@ class SpadesGameViewModel(
         }
 
         val dwellMs = when (currentSpeed) {
+            GameSpeed.VERY_SLOW -> 1300L
             GameSpeed.SLOW -> 800L
             GameSpeed.NORMAL -> 450L
             GameSpeed.INSTANT -> 0L
@@ -1573,6 +1631,7 @@ class SpadesGameViewModel(
         if (dwellMs > 0) delay(dwellMs)
 
         val sweepMs = when (currentSpeed) {
+            GameSpeed.VERY_SLOW -> 600L
             GameSpeed.SLOW -> 400L
             GameSpeed.NORMAL -> 250L
             GameSpeed.INSTANT -> 0L
@@ -1599,6 +1658,7 @@ class SpadesGameViewModel(
         private val soundManager: SoundManager?,
         private val profileRepository: ProfileRepository,
         private val matchStateRepository: MatchStateRepository = InMemoryMatchStateRepository(),
+        private val userPreferencesRepository: UserPreferencesRepository = InMemoryUserPreferencesRepository(),
         private val onlineMatchClient: OnlineMatchClient = OkHttpOnlineMatchClient(),
         private val onlineCredentialStore: OnlineCredentialStore = InMemoryOnlineCredentialStore(),
         private val initialScreen: AppScreen = AppScreen.WELCOME
@@ -1609,6 +1669,7 @@ class SpadesGameViewModel(
                 soundManager = soundManager,
                 profileRepository = profileRepository,
                 matchStateRepository = matchStateRepository,
+                userPreferencesRepository = userPreferencesRepository,
                 onlineMatchClient = onlineMatchClient,
                 onlineCredentialStore = onlineCredentialStore,
                 initialScreen = initialScreen
