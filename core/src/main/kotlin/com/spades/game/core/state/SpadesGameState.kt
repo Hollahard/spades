@@ -38,7 +38,7 @@ data class SpadesGameState(
     val targetWinningScore: Int = ScoreCalculator.WINNING_SCORE,
     val matchPlayMode: MatchPlayMode = MatchPlayMode.SOLO_AI,
     val turnTimerEnabledInSolo: Boolean = false,
-    val turnTimerDurationSeconds: Int = 15,
+    val turnTimerDurationSeconds: Int = 18,
     val allowNil: Boolean = true,
     val allowBlindNil: Boolean = true,
     val bagPenaltyEnabled: Boolean = true,

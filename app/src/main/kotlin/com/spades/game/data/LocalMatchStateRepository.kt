@@ -250,7 +250,7 @@ class LocalMatchStateRepository(context: Context) : MatchStateRepository {
             targetWinningScore = gsObj.optInt("targetWinningScore", ScoreCalculator.WINNING_SCORE),
             matchPlayMode = MatchPlayMode.valueOf(gsObj.optString("matchPlayMode", MatchPlayMode.SOLO_AI.name)),
             turnTimerEnabledInSolo = gsObj.optBoolean("turnTimerEnabledInSolo", false),
-            turnTimerDurationSeconds = gsObj.optInt("turnTimerDurationSeconds", 15),
+            turnTimerDurationSeconds = gsObj.optInt("turnTimerDurationSeconds", 18),
             roundNumber = roundNumber,
             phase = phase,
             dealer = PlayerPosition.valueOf(gsObj.optString("dealer", PlayerPosition.WEST.name)),

@@ -8,7 +8,7 @@ data class ServerConfig(
     val jwtSecretBytes: ByteArray,
     val botStepDelayMs: Long = 550L,
     val trickDwellMs: Long = 700L,
-    val turnTimeoutSeconds: Int = 15
+    val turnTimeoutSeconds: Int = 18
 ) {
     companion object {
         private val logger = LoggerFactory.getLogger(ServerConfig::class.java)
@@ -16,7 +16,7 @@ data class ServerConfig(
         fun fromEnvironment(
             botStepDelayMs: Long = 550L,
             trickDwellMs: Long = 700L,
-            turnTimeoutSeconds: Int = 15
+            turnTimeoutSeconds: Int = 18
         ): ServerConfig {
             val envSecret = System.getenv("JWT_HMAC_SECRET")?.takeIf { it.length >= 32 }
             val secretBytes = if (envSecret != null) {

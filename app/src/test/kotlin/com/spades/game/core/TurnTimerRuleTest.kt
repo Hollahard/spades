@@ -10,10 +10,10 @@ import org.junit.Test
 class TurnTimerRuleTest {
 
     @Test
-    fun defaultTimer_is15SecondsAndOptionalInSolo() {
+    fun defaultTimer_is18SecondsAndOptionalInSolo() {
         val state = SpadesGameState()
         assertEquals(MatchPlayMode.SOLO_AI, state.matchPlayMode)
-        assertEquals(15, state.turnTimerDurationSeconds)
+        assertEquals(18, state.turnTimerDurationSeconds)
         assertFalse(state.turnTimerEnabledInSolo)
         assertFalse(state.isTurnTimerEffective)
 

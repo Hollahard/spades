@@ -234,15 +234,15 @@ class SpadesGameViewModelTest {
         assertFalse(viewModel.uiState.value.gameState.isTurnTimerEffective)
         assertNull(viewModel.uiState.value.remainingTurnSeconds)
 
-        // Enabling solo timer pops up 15s countdown on South's turn
+        // Enabling solo timer pops up 18s countdown on South's turn
         viewModel.setTurnTimerEnabledInSolo(true)
         testDispatcher.scheduler.runCurrent()
-        assertEquals(15, viewModel.uiState.value.remainingTurnSeconds)
+        assertEquals(18, viewModel.uiState.value.remainingTurnSeconds)
 
-        // Advance 5 seconds -> 10 seconds remaining
+        // Advance 5 seconds -> 13 seconds remaining
         testDispatcher.scheduler.advanceTimeBy(5_000L)
         testDispatcher.scheduler.runCurrent()
-        assertEquals(10, viewModel.uiState.value.remainingTurnSeconds)
+        assertEquals(13, viewModel.uiState.value.remainingTurnSeconds)
 
         // Disable solo timer before advancing remaining time so we test multiplayer auto-enable next
         viewModel.setTurnTimerEnabledInSolo(false)
@@ -253,10 +253,10 @@ class SpadesGameViewModelTest {
         viewModel.setMatchPlayMode(MatchPlayMode.ONLINE_MULTIPLAYER)
         testDispatcher.scheduler.runCurrent()
         assertTrue(viewModel.uiState.value.gameState.isTurnTimerEffective)
-        assertEquals(15, viewModel.uiState.value.remainingTurnSeconds)
+        assertEquals(18, viewModel.uiState.value.remainingTurnSeconds)
 
-        // Switch back to SOLO_AI right after advancing 15s to observe South's bid registered
-        testDispatcher.scheduler.advanceTimeBy(15_000L)
+        // Switch back to SOLO_AI right after advancing 18s to observe South's bid registered
+        testDispatcher.scheduler.advanceTimeBy(18_000L)
         testDispatcher.scheduler.runCurrent()
         assertNotNull(viewModel.uiState.value.gameState.bids[PlayerPosition.SOUTH])
 
@@ -439,12 +439,12 @@ class SpadesGameViewModelTest {
         assertEquals(savedBeforeKill.currentTrick, restoredUi.gameState.currentTrick)
         assertEquals(expectedLegalCards, restoredUi.legalCards)
         assertTrue(restoredUi.isHumanTurn)
-        assertEquals(15, restoredUi.remainingTurnSeconds)
+        assertEquals(18, restoredUi.remainingTurnSeconds)
 
         // Turn timer ticks down cleanly on restored session, and human can play immediately
         testDispatcher.scheduler.advanceTimeBy(3_000L)
         testDispatcher.scheduler.runCurrent()
-        assertEquals(12, restoredVm.uiState.value.remainingTurnSeconds)
+        assertEquals(15, restoredVm.uiState.value.remainingTurnSeconds)
 
         val cardToPlay = expectedLegalCards.first()
         restoredVm.setTurnTimerEnabledInSolo(false)

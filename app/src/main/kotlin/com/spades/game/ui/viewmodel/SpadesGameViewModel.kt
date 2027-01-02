@@ -104,7 +104,7 @@ data class SpadesUiState(
     val isSweeping: Boolean = false,
     val isShuffling: Boolean = false,
     val remainingTurnSeconds: Int? = null,
-    val turnTimerTotalSeconds: Int = 15,
+    val turnTimerTotalSeconds: Int = 18,
     val mySeat: PlayerPosition = PlayerPosition.SOUTH,
     val isOnlineMatch: Boolean = false,
     val onlineAuthSession: OnlineSessionCredentials? = null,

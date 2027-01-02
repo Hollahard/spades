@@ -94,7 +94,7 @@ fun LobbyScreen(
     tableTheme: TableTheme = TableTheme.CLASSIC_WOOD,
     matchPlayMode: MatchPlayMode = MatchPlayMode.SOLO_AI,
     turnTimerEnabledInSolo: Boolean = false,
-    turnTimerDurationSeconds: Int = 15,
+    turnTimerDurationSeconds: Int = 18,
     isMuted: Boolean = false,
     tableAnimationsEnabled: Boolean = true,
     resumableMatch: SavedMatchSnapshot? = null,
@@ -1435,7 +1435,7 @@ fun LobbyScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                listOf(10, 15, 20, 30).forEach { seconds ->
+                                listOf(10, 15, 18, 20, 30).forEach { seconds ->
                                     ChoicePill(
                                         label = "${seconds}s",
                                         selected = seconds == turnTimerDurationSeconds,
