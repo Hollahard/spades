@@ -510,6 +510,10 @@ class GameRoom(
         humanSeats.values.count { it.isConnected }
     }
 
+    suspend fun allHumansLeftOrConverted(): Boolean = mutex.withLock {
+        humanSeats.isEmpty() || humanSeats.values.all { it.convertedToBot }
+    }
+
     fun hasStartedMatch(): Boolean = matchStarted
 
     fun closeRoom() {

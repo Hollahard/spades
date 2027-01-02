@@ -36,6 +36,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -139,10 +140,20 @@ fun LobbyScreen(
     onStartMatch: (GameMode, AiDifficulty) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var selectedTab by remember(activeSession, pendingInviteCode) {
+    var selectedTab by remember {
         mutableStateOf(
-            if (pendingInviteCode != null) LobbyTab.ONLINE else LobbyTab.PROFILES
+            if (pendingInviteCode != null || onlineRoom != null) LobbyTab.ONLINE else LobbyTab.PROFILES
         )
+    }
+    LaunchedEffect(pendingInviteCode) {
+        if (!pendingInviteCode.isNullOrBlank()) {
+            selectedTab = LobbyTab.ONLINE
+        }
+    }
+    LaunchedEffect(onlineRoom?.roomCode) {
+        if (onlineRoom != null) {
+            selectedTab = LobbyTab.ONLINE
+        }
     }
     var selectedMode by remember { mutableStateOf(initialMode) }
     var selectedJokerMode by remember(initialJokerMode) { mutableStateOf(initialJokerMode) }
@@ -730,9 +741,9 @@ fun LobbyScreen(
                                 }
                                 OutlinedButton(
                                     onClick = onSignOutOnline,
-                                    border = BorderStroke(1.dp, Color.Gray)
+                                    border = BorderStroke(1.dp, Color(0xFFE57373))
                                 ) {
-                                    Text("Change Name", color = Color.LightGray, fontSize = 10.5.sp)
+                                    Text("Exit & Disconnect", color = Color(0xFFFFAB91), fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
 
@@ -1022,10 +1033,10 @@ fun LobbyScreen(
                             ) {
                                 OutlinedButton(
                                     onClick = onLeaveOnlineRoom,
-                                    border = BorderStroke(1.dp, Color.Gray),
+                                    border = BorderStroke(1.dp, Color(0xFFE57373)),
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("Leave", color = Color.LightGray, fontSize = 12.sp)
+                                    Text("Exit & Disconnect", color = Color(0xFFFFAB91), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                                 if (isHost) {
                                     Button(

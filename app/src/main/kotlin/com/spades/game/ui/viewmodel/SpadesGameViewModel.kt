@@ -197,8 +197,10 @@ class SpadesGameViewModel(
     }
 
     fun openLobby() {
-        if (_uiState.value.isOnlineMatch) {
+        if (_uiState.value.isOnlineMatch || _uiState.value.onlineConnected) {
             onlineMatchClient.send(ClientWsMessage.LeaveRoom)
+            onlineMatchClient.disconnect()
+            pendingOnlineActions.clear()
         } else {
             saveActiveMatchIfInProgress()
         }
@@ -215,6 +217,8 @@ class SpadesGameViewModel(
                 resumableMatch = matchStateRepository.loadMatchForSession(session),
                 isOnlineMatch = false,
                 onlineRoom = null,
+                onlineConnected = false,
+                onlineLoading = false,
                 mySeat = PlayerPosition.SOUTH,
                 authError = null,
                 isBotThinking = false,
@@ -297,7 +301,7 @@ class SpadesGameViewModel(
                 _uiState.update {
                     it.copy(
                         onlineLoading = false,
-                        onlineError = err.message ?: "Unable to reach friends room server."
+                        onlineError = formatConnectionError(err.message ?: "Unable to reach friends room server.")
                     )
                 }
             }
@@ -392,6 +396,7 @@ class SpadesGameViewModel(
     fun leaveOnlineRoom() {
         val wasInActiveMatch = _uiState.value.isOnlineMatch
         onlineMatchClient.send(ClientWsMessage.LeaveRoom)
+        onlineMatchClient.disconnect()
         if (!wasInActiveMatch) {
             onlineCredentialStore.updateReconnectInfo(null, null)
         }
@@ -399,6 +404,9 @@ class SpadesGameViewModel(
         _uiState.update {
             it.copy(
                 onlineRoom = null,
+                onlineConnected = false,
+                onlineLoading = false,
+                onlineError = null,
                 isOnlineMatch = false,
                 pausedForSeat = null,
                 pausedReason = null,
@@ -506,6 +514,7 @@ class SpadesGameViewModel(
                 }
             }
             is OnlineSocketEvent.Disconnected -> {
+                val friendlyReason = formatConnectionError(event.reason)
                 val shouldAutoRecover = _uiState.value.isOnlineMatch &&
                     !autoReconnectAttempted &&
                     !event.reason.contains("401") &&
@@ -514,14 +523,14 @@ class SpadesGameViewModel(
                     it.copy(
                         onlineConnected = false,
                         onlineLoading = false,
-                        onlineError = if (it.isOnlineMatch) null else event.reason
+                        onlineError = if (it.isOnlineMatch) null else if (event.reason.contains("Client disconnect")) null else friendlyReason
                     )
                 }
                 if (shouldAutoRecover) {
                     autoReconnectAttempted = true
                     reconnectOnlineRoom()
-                } else if (_uiState.value.isOnlineMatch) {
-                    showToast("Online connection lost: ${event.reason}")
+                } else if (_uiState.value.isOnlineMatch && !event.reason.contains("Client disconnect")) {
+                    showToast("Online connection lost: $friendlyReason")
                 }
             }
         }
@@ -717,6 +726,11 @@ class SpadesGameViewModel(
      * Cancels active timers, bot turns, and toasts before returning to Lobby or exiting the app.
      */
     fun prepareCleanExit() {
+        if (_uiState.value.isOnlineMatch || _uiState.value.onlineConnected) {
+            onlineMatchClient.send(ClientWsMessage.LeaveRoom)
+            onlineMatchClient.disconnect()
+            pendingOnlineActions.clear()
+        }
         botJob?.cancel()
         botJob = null
         toastJob?.cancel()
@@ -728,8 +742,26 @@ class SpadesGameViewModel(
                 selectedCard = null,
                 isBotThinking = false,
                 toastMessage = null,
-                remainingTurnSeconds = null
+                remainingTurnSeconds = null,
+                onlineConnected = false
             )
+        }
+    }
+
+    private fun formatConnectionError(raw: String): String {
+        val lower = raw.lowercase()
+        return when {
+            "nsposixerrordomain" in lower || "code=53" in lower || "connection abort" in lower || "econnaborted" in lower ->
+                "Connection interrupted when switching apps. Tap Reconnect or Enter Friends Booth to rejoin."
+            "timeout" in lower || "timed out" in lower ->
+                "Server is waking up or timed out. Wait a moment and try again."
+            "reset by peer" in lower || "broken pipe" in lower || "eof" in lower ->
+                "Server connection dropped. Tap Reconnect to jump back in."
+            "unable to resolve host" in lower || "unknownhost" in lower ->
+                "No internet connection detected. Check Wi-Fi or cellular data."
+            "401" in lower || "unauthorized" in lower ->
+                "Booth session expired. Re-enter your display name to continue."
+            else -> raw.take(140)
         }
     }
 

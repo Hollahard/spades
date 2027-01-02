@@ -53,3 +53,15 @@ Build and run **HollaHard Spades** (`com.hollahard.spades`) on the user's wife's
 - Keep `com.hollahard.spades` as Bundle ID / `applicationId`.
 - Do NOT commit any Apple signing certificates, provisioning profiles, or `keystore.properties`.
 - **Keep Android `app-debug.apk` Google Drive sync intact** if touching shared Kotlin files (`./gradlew :core:jvmTest :server:test :app:testDebugUnitTest :app:assembleDebug :app:bundleRelease` must remain green).
+
+## Cross-Platform Multiplayer Fixes (Android + iPhone Testing, Jan 2027)
+Apply these matching fixes in the iOS KMP/SwiftUI client to resolve `NSPOSIXErrorDomain Code=53`:
+1. **Handle iOS background WebSocket abort (`NSPOSIXErrorDomain Code=53`):**
+   - iOS kills active `NSURLSessionWebSocketTask` connections when switching apps (e.g., tapping an invite link in Safari/Messages or locking the screen).
+   - Map `NSPOSIXErrorDomain Code=53` / `-1005` / `-1009` / `Software caused connection abort` to a friendly status message (never dump raw `NSError` text in the red banner).
+   - Trigger `onAppForegrounded()` -> `reconnectOnlineRoom()` on `UIApplication.didBecomeActiveNotification` / `scenePhase == .active`.
+2. **Stay on Friends tab after invite deep link:**
+   - Do NOT key `selectedTab` on `remember(activeSession, pendingInviteCode)` (clearing `pendingInviteCode` bounces users back to `Local`). Mirror Android's `LaunchedEffect(pendingInviteCode)` and `LaunchedEffect(onlineRoom?.roomCode)` fix in `LobbyScreen.kt`.
+3. **Explicit Exit & Disconnect button:**
+   - Wire both booth and room-lobby **Exit & Disconnect** buttons (and `Leave Table`) to send `ClientWsMessage.LeaveRoom` and immediately close the WebSocket so server rooms aren't left hanging.
+4. **Server note:** Render `RoomManager.kt` now closes rooms immediately when all humans explicitly leave/convert to bots, and sweeps disconnected rooms with 0 humans after 5 minutes (matching the keepalive window).

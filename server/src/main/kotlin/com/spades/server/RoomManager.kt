@@ -76,21 +76,28 @@ class RoomManager(
     suspend fun removeRoomIfEmpty(roomCode: String) {
         val key = normalizeCode(roomCode)
         val room = rooms[key] ?: return
-        if (room.playerCountConnected() == 0 && !room.hasStartedMatch()) {
+        val canRemove = (room.playerCountConnected() == 0 && !room.hasStartedMatch()) ||
+            room.allHumansLeftOrConverted()
+        if (canRemove) {
             room.closeRoom()
             rooms.remove(key)
+            roomByUser.entries.removeIf { it.value == key }
         }
     }
 
     /**
-     * Expires idle rooms with no activity for more than [idleRoomTimeoutMs] (30 minutes default).
+     * Expires idle rooms (>30m inactive) and started rooms left with zero connected
+     * humans beyond the 5-minute background keepalive window.
      */
-    fun sweepStaleRooms(nowMs: Long = System.currentTimeMillis()): Int {
+    suspend fun sweepStaleRooms(nowMs: Long = System.currentTimeMillis()): Int {
         var swept = 0
+        val emptyMatchTimeoutMs = 5 * 60 * 1000L
         val iterator = rooms.entries.iterator()
         while (iterator.hasNext()) {
             val (code, room) = iterator.next()
-            if (nowMs - room.lastActivityEpochMs >= idleRoomTimeoutMs) {
+            val idleMs = nowMs - room.lastActivityEpochMs
+            val abandonedAfterKeepalive = idleMs >= emptyMatchTimeoutMs && room.playerCountConnected() == 0
+            if (idleMs >= idleRoomTimeoutMs || abandonedAfterKeepalive) {
                 room.closeRoom()
                 iterator.remove()
                 roomByUser.entries.removeIf { it.value == code }
