@@ -109,6 +109,7 @@ class GameRoom(
             existing.socket = socket
             existing.isConnected = true
             existing.convertedToBot = false
+            syncSeatNameLocked(existing)
             clearDisconnectPauseIfResolvedLocked(existing.seat)
             val reconnect = tokenService.issueReconnectToken(roomCode, userId, existing.seat)
             sendTo(socket, ServerWsMessage.RoomUpdated(buildLobbyLocked(), existing.seat, reconnect))
@@ -141,6 +142,7 @@ class GameRoom(
                 convertedToBot = false
             )
             humanSeats[reclaimable.seat] = reclaimed
+            syncSeatNameLocked(reclaimed)
             if (reclaimable.seat == hostSeat) {
                 hostUserId = userId
             }
@@ -240,6 +242,7 @@ class GameRoom(
             ?: return false to "No human player in ${targetSeat.name}."
         member.convertedToBot = true
         member.isConnected = false
+        syncSeatNameLocked(member)
         clearDisconnectPauseIfResolvedLocked(targetSeat)
         stateSeq++
         broadcastRoomLocked()
@@ -268,6 +271,7 @@ class GameRoom(
         member.socket = socket
         member.isConnected = true
         member.convertedToBot = false
+        syncSeatNameLocked(member)
         clearDisconnectPauseIfResolvedLocked(member.seat)
         val newToken = tokenService.issueReconnectToken(roomCode, userId, member.seat)
         sendTo(socket, ServerWsMessage.RoomUpdated(buildLobbyLocked(), member.seat, newToken))
@@ -489,6 +493,7 @@ class GameRoom(
             member.isConnected = false
             member.socket = null
             member.convertedToBot = true
+            syncSeatNameLocked(member)
             if (userId == hostUserId) {
                 val nextHost = humanSeats.values.firstOrNull { it.isConnected && !it.convertedToBot && it.userId != userId }
                 if (nextHost != null) {
@@ -539,6 +544,7 @@ class GameRoom(
             mutex.withLock {
                 if (member.isConnected || member.convertedToBot || pausedForSeat != member.seat) return@launch
                 member.convertedToBot = true
+                syncSeatNameLocked(member)
                 clearDisconnectPauseIfResolvedLocked(member.seat)
                 stateSeq++
                 broadcastRoomLocked()
@@ -734,13 +740,22 @@ class GameRoom(
         }
     }
 
+    private fun effectiveSeatName(member: SeatMember): String =
+        if (member.convertedToBot) "${member.displayName} (bot)" else member.displayName
+
+    private fun syncSeatNameLocked(member: SeatMember) {
+        if (matchStarted) {
+            engine.setPlayerNames(engine.state.playerNames + (member.seat to effectiveSeatName(member)))
+        }
+    }
+
     private fun buildLobbyLocked(): RoomLobbyState {
         val seats = PlayerPosition.entries.map { pos ->
             val human = humanSeats[pos]
             if (human != null) {
                 RoomSeatInfo(
                     seat = pos,
-                    displayName = human.displayName,
+                    displayName = effectiveSeatName(human),
                     isHuman = !human.convertedToBot,
                     isBot = human.convertedToBot,
                     seatMode = SeatMode.BOT_FILL,

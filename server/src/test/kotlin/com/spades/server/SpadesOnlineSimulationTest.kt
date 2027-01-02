@@ -323,10 +323,14 @@ class SpadesOnlineSimulationTest {
             }
         }
 
-        // 3. Test Clean Voluntary Exit by HostSouth -> Bot Takes Over + Host Transfers + Game Continues Uninterrupted
+        // 3. Test Clean Voluntary Exit by HostSouth -> Bot Takes Over + "(bot)" label + Host Transfers + Game Continues Uninterrupted
         hostSouth.sendCmd(ClientWsMessage.LeaveRoom)
         hostSouth.drainUntil { hostSouth.leftRoomReceived }
         val activeThree = listOf(partnerNorth, oppWest, oppEast)
+        partnerNorth.drainUntil {
+            partnerNorth.latestTable?.playerNames?.get(PlayerPosition.SOUTH) == "HostSouth (bot)"
+        }
+        assertEquals("HostSouth (bot)", partnerNorth.latestTable?.playerNames?.get(PlayerPosition.SOUTH))
 
         // Assert game is NOT paused and SOUTH's turns are now played automatically by bot through Trick 6!
         withTimeout(20_000L) {
@@ -363,6 +367,7 @@ class SpadesOnlineSimulationTest {
         }
         assertNotNull(hostSouth.latestTable)
         assertFalse(hostSouth.latestTable!!.myHand.isEmpty())
+        assertEquals("HostSouth", hostSouth.latestTable?.playerNames?.get(PlayerPosition.SOUTH))
 
         // Complete the rest of Round 1 with all 4 humans back at the table!
         withTimeout(25_000L) {
