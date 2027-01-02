@@ -424,6 +424,7 @@ class SpadesGameViewModel(
         val creds = _uiState.value.onlineAuthSession ?: return
         val code = creds.lastRoomCode ?: return
         val token = creds.lastReconnectToken ?: return
+        autoReconnectAttempted = false
         sendOrConnectThenSend(ClientWsMessage.ReconnectSession(roomCode = code, reconnectToken = token))
     }
 
@@ -496,11 +497,31 @@ class SpadesGameViewModel(
 
     private suspend fun ensureFreshOnlineCredentials(creds: OnlineSessionCredentials): OnlineSessionCredentials? {
         if (System.currentTimeMillis() + 30_000L < creds.expiresAtEpochMs) return creds
-        val refreshed = onlineMatchClient.refreshSession(creds.serverUrl, creds.refreshToken).getOrNull() ?: return null
+        val refreshed = onlineMatchClient.refreshSession(creds.serverUrl, creds.refreshToken).getOrNull()
+        if (refreshed != null) {
+            val updated = creds.copy(
+                accessToken = refreshed.accessToken,
+                refreshToken = refreshed.refreshToken,
+                expiresAtEpochMs = refreshed.expiresAtEpochMs
+            )
+            onlineCredentialStore.saveCredentials(updated)
+            _uiState.update { it.copy(onlineAuthSession = updated) }
+            return updated
+        }
+        // Silently re-authenticate with saved display name so Render cold starts/restarts never bounce users out
+        val reauthed = onlineMatchClient.authenticateBooth(
+            baseUrl = creds.serverUrl,
+            request = BoothAuthRequest(
+                displayName = creds.displayName,
+                deviceId = creds.userId.removePrefix("friend_")
+            )
+        ).getOrNull() ?: return null
         val updated = creds.copy(
-            accessToken = refreshed.accessToken,
-            refreshToken = refreshed.refreshToken,
-            expiresAtEpochMs = refreshed.expiresAtEpochMs
+            userId = reauthed.userId,
+            displayName = reauthed.displayName,
+            accessToken = reauthed.accessToken,
+            refreshToken = reauthed.refreshToken,
+            expiresAtEpochMs = reauthed.expiresAtEpochMs
         )
         onlineCredentialStore.saveCredentials(updated)
         _uiState.update { it.copy(onlineAuthSession = updated) }
@@ -561,9 +582,41 @@ class SpadesGameViewModel(
             }
             is OnlineSocketEvent.Disconnected -> {
                 val friendlyReason = formatConnectionError(event.reason)
+                val isAuthReject = event.reason.contains("401") ||
+                    event.reason.contains("invalid bearer", ignoreCase = true) ||
+                    event.reason.contains("1008")
+                val creds = _uiState.value.onlineAuthSession
+                if (isAuthReject && creds != null && !autoReconnectAttempted && pendingOnlineActions.isNotEmpty()) {
+                    // Server likely restarted with a fresh ephemeral HMAC key; silently re-auth and retry once
+                    autoReconnectAttempted = true
+                    viewModelScope.launch {
+                        val reauthed = onlineMatchClient.authenticateBooth(
+                            baseUrl = creds.serverUrl,
+                            request = BoothAuthRequest(
+                                displayName = creds.displayName,
+                                deviceId = creds.userId.removePrefix("friend_")
+                            )
+                        ).getOrNull()
+                        if (reauthed != null) {
+                            val updated = creds.copy(
+                                userId = reauthed.userId,
+                                displayName = reauthed.displayName,
+                                accessToken = reauthed.accessToken,
+                                refreshToken = reauthed.refreshToken,
+                                expiresAtEpochMs = reauthed.expiresAtEpochMs
+                            )
+                            onlineCredentialStore.saveCredentials(updated)
+                            _uiState.update { it.copy(onlineAuthSession = updated, onlineLoading = true, onlineError = null) }
+                            onlineMatchClient.connectSocket(updated.serverUrl, updated.accessToken)
+                        } else {
+                            _uiState.update { it.copy(onlineLoading = false, onlineError = friendlyReason) }
+                        }
+                    }
+                    return
+                }
                 val shouldAutoRecover = _uiState.value.isOnlineMatch &&
                     !autoReconnectAttempted &&
-                    !event.reason.contains("401") &&
+                    !isAuthReject &&
                     !event.reason.contains("Client disconnect")
                 _uiState.update {
                     it.copy(

@@ -772,7 +772,14 @@ fun LobbyScreen(
                             ) {
                                 LobbyTextField(
                                     value = joinCodeInput,
-                                    onValueChange = { if (it.length <= 8) joinCodeInput = it.uppercase() },
+                                    onValueChange = { raw ->
+                                        val clean = raw.uppercase().filter { it.isLetterOrDigit() }.take(7)
+                                        joinCodeInput = if (clean.length > 3) {
+                                            "${clean.substring(0, 3)}-${clean.substring(3)}"
+                                        } else {
+                                            clean
+                                        }
+                                    },
                                     label = "SPD-XXXX",
                                     modifier = Modifier.weight(1.2f)
                                 )

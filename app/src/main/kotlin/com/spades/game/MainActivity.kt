@@ -3,6 +3,9 @@ package com.spades.game
 import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -38,6 +41,16 @@ class MainActivity : ComponentActivity() {
     private var soundManager: SoundManager? = null
     private var activeViewModel: SpadesGameViewModel? = null
     private var onlineClient: OkHttpOnlineMatchClient? = null
+    private val idleHandler = Handler(Looper.getMainLooper())
+    private val releaseScreenAwakeRunnable = Runnable {
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    private fun refreshScreenAwakeWindow() {
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        idleHandler.removeCallbacks(releaseScreenAwakeRunnable)
+        idleHandler.postDelayed(releaseScreenAwakeRunnable, SCREEN_AWAKE_TIMEOUT_MS)
+    }
 
     @OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -129,6 +142,22 @@ class MainActivity : ComponentActivity() {
         vm.handleInviteDeepLink(code, origin)
     }
 
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        refreshScreenAwakeWindow()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshScreenAwakeWindow()
+    }
+
+    override fun onPause() {
+        idleHandler.removeCallbacks(releaseScreenAwakeRunnable)
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        super.onPause()
+    }
+
     override fun onStart() {
         super.onStart()
         activeViewModel?.onAppForegrounded()
@@ -140,11 +169,16 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        idleHandler.removeCallbacks(releaseScreenAwakeRunnable)
         activeViewModel?.saveActiveMatchIfInProgress()
         super.onDestroy()
         onlineClient?.disconnect()
         soundManager?.release()
         soundManager = null
+    }
+
+    private companion object {
+        const val SCREEN_AWAKE_TIMEOUT_MS = 5 * 60 * 1000L // Keep screen awake for 5 minutes while playing
     }
 }
 

@@ -133,10 +133,15 @@ export class SpadesNetworkClient {
       if (this.ws !== ws) return;
       this.stopHeartbeat();
       const clean = this.intentionalClose || ev.code === 1000;
+      const reason = clean
+        ? "Client disconnect"
+        : ev.code === 1008
+        ? "invalid bearer token (1008)"
+        : (ev.reason || "Connection dropped");
       this.ws = null;
       this.onEvent({
         type: "disconnected",
-        reason: clean ? "Client disconnect" : (ev.reason || "Connection dropped"),
+        reason,
         clean
       });
     };

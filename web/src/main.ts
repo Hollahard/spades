@@ -195,11 +195,42 @@ let talkTimer: number | null = null;
 let activeTurnKey: string | null = null;
 let autoReconnectTried = false;
 
+// ---------- 5-Minute Screen Wake Lock (iOS Safari 16.4+ & Android Chrome) ----------
+let wakeLockSentinel: { release: () => Promise<void> } | null = null;
+let wakeIdleTimer: number | null = null;
+const SCREEN_AWAKE_MS = 5 * 60 * 1000;
+
+async function refreshWakeLock(): Promise<void> {
+  if (document.visibilityState !== "visible") return;
+  const nav = navigator as Navigator & { wakeLock?: { request: (type: "screen") => Promise<{ release: () => Promise<void> }> } };
+  if (nav.wakeLock && !wakeLockSentinel) {
+    try {
+      wakeLockSentinel = await nav.wakeLock.request("screen");
+    } catch {
+      wakeLockSentinel = null;
+    }
+  }
+  if (wakeIdleTimer != null) window.clearTimeout(wakeIdleTimer);
+  wakeIdleTimer = window.setTimeout(() => {
+    wakeLockSentinel?.release().catch(() => {});
+    wakeLockSentinel = null;
+  }, SCREEN_AWAKE_MS);
+}
+
+window.addEventListener("pointerdown", () => { void refreshWakeLock(); }, { passive: true });
+window.addEventListener("keydown", () => { void refreshWakeLock(); }, { passive: true });
+void refreshWakeLock();
+
 function normalizeCode(raw: string | null | undefined): string | null {
   if (!raw) return null;
   const clean = raw.trim().toUpperCase().replace(/\s+/g, "");
   if (!clean) return null;
   return clean.startsWith("SPD-") || clean.length !== 4 ? clean : `SPD-${clean}`;
+}
+
+function formatInviteCodeInput(raw: string): string {
+  const clean = raw.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 7);
+  return clean.length > 3 ? `${clean.slice(0, 3)}-${clean.slice(3)}` : clean;
 }
 
 function activeProfile(): PlayerProfile | undefined {
@@ -340,12 +371,20 @@ net.onEvent = (ev) => {
       state.screen = "LOBBY";
       render();
       break;
-    case "disconnected":
+    case "disconnected": {
       state.onlineConnected = false;
       state.onlineLoading = false;
       if (!ev.clean) {
+        const lower = ev.reason.toLowerCase();
+        const isAuthReject = lower.includes("1008") || lower.includes("401") || lower.includes("invalid bearer");
+        if (isAuthReject && state.onlineCreds && !autoReconnectTried && state.pendingOnlineActions.length > 0) {
+          // Render likely restarted with a fresh ephemeral HMAC secret; silently re-auth and retry once
+          autoReconnectTried = true;
+          void silentlyReauthAndRetry();
+          return;
+        }
         const friendly = formatFriendlyError(ev.reason);
-        if (state.isOnlineMatch && !autoReconnectTried && state.onlineCreds?.lastRoomCode && state.onlineCreds.lastReconnectToken) {
+        if (state.isOnlineMatch && !autoReconnectTried && state.onlineCreds?.lastRoomCode && state.onlineCreds.lastReconnectToken && !isAuthReject) {
           autoReconnectTried = true;
           reconnectOnline();
         } else if (state.isOnlineMatch) {
@@ -356,14 +395,47 @@ net.onEvent = (ev) => {
       }
       render();
       break;
+    }
   }
 };
 
-// Auto-reconnect on iOS Safari returning from background / Messages / screen lock
+async function silentlyReauthAndRetry(): Promise<void> {
+  const creds = state.onlineCreds;
+  if (!creds) return;
+  try {
+    const resp = await net.authenticateBooth(creds.serverUrl, creds.displayName, creds.userId.replace(/^friend_/, ""));
+    const updated: OnlineCredentials = {
+      ...creds,
+      userId: resp.userId,
+      displayName: resp.displayName,
+      accessToken: resp.accessToken,
+      refreshToken: resp.refreshToken,
+      expiresAtEpochMs: resp.expiresAtEpochMs
+    };
+    state.onlineCreds = updated;
+    saveOnlineCreds(updated);
+    state.onlineLoading = true;
+    state.onlineError = null;
+    net.connect(updated.serverUrl, updated.accessToken);
+  } catch (err) {
+    state.onlineLoading = false;
+    state.onlineError = formatFriendlyError(err instanceof Error ? err.message : "Unable to reconnect.");
+  }
+  render();
+}
+
+// Auto-reconnect & re-acquire screen wake lock when returning from background / Safari / Messages
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && state.isOnlineMatch && !state.onlineConnected) {
-    autoReconnectTried = false;
-    reconnectOnline();
+  if (document.visibilityState === "visible") {
+    void refreshWakeLock();
+    if (state.isOnlineMatch && !state.onlineConnected) {
+      autoReconnectTried = false;
+      reconnectOnline();
+    }
+  } else {
+    if (wakeIdleTimer != null) window.clearTimeout(wakeIdleTimer);
+    wakeLockSentinel?.release().catch(() => {});
+    wakeLockSentinel = null;
   }
 });
 
@@ -453,6 +525,7 @@ function joinOnlineRoom(): void {
 function reconnectOnline(): void {
   const c = state.onlineCreds;
   if (!c?.lastRoomCode || !c.lastReconnectToken) return;
+  autoReconnectTried = false;
   sendOrConnect(() => net.reconnectSession(c.lastRoomCode!, c.lastReconnectToken!));
 }
 
@@ -1032,7 +1105,11 @@ function renderLobby(): HTMLElement {
       tabCard.append(el("div", { class: "section-label" }, "JOIN WITH INVITE CODE"));
       const codeRow = el("div", { style: "display:flex;gap:6px;" });
       const codeIn = el("input", { class: "text-input", placeholder: "SPD-7K4Q", value: state.joinCodeInput, maxlength: 8, style: "flex:1.4;text-transform:uppercase;" }) as HTMLInputElement;
-      codeIn.oninput = () => { state.joinCodeInput = codeIn.value.toUpperCase(); };
+      codeIn.oninput = () => {
+        const formatted = formatInviteCodeInput(codeIn.value);
+        state.joinCodeInput = formatted;
+        if (codeIn.value !== formatted) codeIn.value = formatted;
+      };
       const passIn = el("input", { class: "text-input", placeholder: "PIN (opt)", value: state.joinPasscodeInput, maxlength: 8, style: "flex:1;" }) as HTMLInputElement;
       passIn.oninput = () => { state.joinPasscodeInput = passIn.value; };
       codeRow.append(codeIn, passIn);
@@ -1375,6 +1452,16 @@ function renderTable(): HTMLElement {
   root.append(header);
 
   const felt = el("div", { class: "felt-surface" });
+
+  // Own-connection lost banner with one-tap Reconnect button
+  if (isOnline && !state.onlineConnected) {
+    const rb = el("div", { class: "pause-banner", style: "background:rgba(142,31,31,0.95);" });
+    rb.append(el("span", {}, state.onlineLoading ? "↻ Reconnecting to table..." : "⚠ Connection lost — tap to rejoin"));
+    const btn = el("button", { class: "btn btn-sm btn-gold", disabled: state.onlineLoading }, state.onlineLoading ? "..." : "↻ Reconnect");
+    btn.onclick = reconnectOnline;
+    rb.append(btn);
+    felt.append(rb);
+  }
 
   // Disconnect pause banner (online only)
   if (isOnline && ot!.pausedForSeat) {

@@ -65,3 +65,8 @@ Apply these matching fixes in the iOS KMP/SwiftUI client to resolve `NSPOSIXErro
 3. **Explicit Exit & Disconnect button:**
    - Wire both booth and room-lobby **Exit & Disconnect** buttons (and `Leave Table`) to send `ClientWsMessage.LeaveRoom` and immediately close the WebSocket so server rooms aren't left hanging.
 4. **Server note:** Render `RoomManager.kt` now closes rooms immediately when all humans explicitly leave/convert to bots, and sweeps disconnected rooms with 0 humans after 5 minutes (matching the keepalive window).
+5. **Rejoin button, 5-min screen awake, silent re-auth, auto-dash code:**
+   - Show a top-of-table **`↻ Reconnect`** button whenever `isOnlineMatch && !onlineConnected`.
+   - Keep screen awake for 5 minutes after last user interaction (`UIApplication.shared.isIdleTimerDisabled = true` with a 5-minute reset `Timer`, cleared in `scenePhase != .active`).
+   - On `401` / `1008` WebSocket close (after Render cold start/restart), **silently re-authenticate** with the saved `displayName` instead of kicking the user back to `"Enter Friends Booth"`.
+   - Auto-insert `"-"` after the first 3 alphanumeric characters in the Join Code box (`SPD7K4Q` → `SPD-7K4Q`).

@@ -299,6 +299,47 @@ fun SpadesTableScreen(
                 }
             )
 
+            // Own-Connection Lost Banner with One-Tap Reconnect Button
+            if (uiState.isOnlineMatch && !uiState.onlineConnected) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xEE8E1F1F)),
+                    border = BorderStroke(1.dp, GoldAccent),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 2.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (uiState.onlineLoading) "↻ Reconnecting to table..." else "⚠ Connection lost — tap to rejoin",
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = if (uiState.onlineLoading) "..." else "↻ Reconnect",
+                            color = Color.Black,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Black,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(GoldAccent)
+                                .clickable(enabled = !uiState.onlineLoading) {
+                                    viewModel.reconnectOnlineRoom()
+                                }
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+
             // Disconnected Friend Grace / Pause Banner (Friends-Only Online Tables)
             if (uiState.isOnlineMatch && uiState.pausedReason != null) {
                 val isHost = uiState.onlineRoom?.hostSeat == viewerSeat
